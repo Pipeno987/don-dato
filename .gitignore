@@ -1,0 +1,41 @@
+# Secretos
+.env
+
+# Datos: nunca versionar datos crudos ni derivados
+data/raw/*
+!data/raw/.gitkeep
+data/processed/
+*.csv
+*.xlsx
+*.parquet
+*.dump
+*.sql.gz
+
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Resultados locales de evaluación y benchmarks
+eval/resultados/
+
+# MDL compilado (se regenera con semantica/generar_wren.py)
+semantica/wren/target/
+
+# Editor / sistema
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# planillas ficticias generadas (dominios/<empresa>/generar_datos.py) y caché de documentos
+data/fruticola/
+
+# Modelos de Hugging Face y respaldos (rutas que fija instalar.sh dentro de data/)
+data/huggingface/
+data/respaldos/
+
+# Borrador del artículo: no va en el repo
+docs/ARTICULO_LINKEDIN.md

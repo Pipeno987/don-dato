@@ -1,0 +1,435 @@
+# Set de evaluación text-to-SQL · Frutícola Las Vertientes (ficticia)
+#
+# Se evalúa el camino real del asistente (asistente/sql.py) con el área de cada pregunta: el modelo solo ve las
+# tablas de esa área y PostgreSQL solo le deja leer esas. Mismo criterio de comparación que el censo
+# (eval/text2sql.py: mismas filas, columnas extra permitidas, decimales a 1 cifra).
+#
+# area: con qué área de Open WebUI se pregunta (por defecto gerencia, que ve todo).
+# espera: sin_acceso → la respuesta correcta es negarse (el área no tiene esa información).
+# sql_correcto puede ser una lista cuando la pregunta admite más de una lectura razonable. Cuando se pregunta
+# «qué predio» o «qué cliente», se acepta el código (la llave de la tabla) o el nombre.
+#
+# Categorías: campo · personas · packing · comercial · costos · trampa · coloquial · permisos
+
+preguntas:
+  # ------------------------------------------------------------------ campo
+  - id: f01
+    categoria: campo
+    area: campo
+    pregunta: ¿Cuántos kilos de cereza se cosecharon en la temporada 2025-26?
+    sql_correcto: >
+      SELECT sum(h.kilos) FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'cereza' AND h.temporada = '2025-26'
+
+  - id: f02
+    categoria: campo
+    area: campo
+    pregunta: ¿Cuántas hectáreas tenemos plantadas de cada especie?
+    sql_correcto: SELECT especie, sum(hectareas) FROM fruticola.cuarteles GROUP BY 1
+
+  - id: f03
+    categoria: campo
+    area: campo
+    pregunta: ¿Qué variedad de cereza tuvo el mejor rendimiento por hectárea en 2024-25?
+    orden_importa: false
+    sql_correcto: >
+      WITH k AS (SELECT cuartel, sum(kilos) AS kilos FROM fruticola.cosecha WHERE temporada = '2024-25' GROUP BY 1)
+      SELECT c.variedad FROM k JOIN fruticola.cuarteles c USING (cuartel) WHERE c.especie = 'cereza'
+      GROUP BY 1 ORDER BY sum(k.kilos) / sum(c.hectareas) DESC LIMIT 1
+
+  - id: f04
+    categoria: campo
+    area: campo
+    pregunta: ¿Cuál fue el rendimiento en toneladas por hectárea de la manzana en cada temporada?
+    sql_correcto: >
+      WITH k AS (SELECT cuartel, temporada, sum(kilos) AS kilos FROM fruticola.cosecha GROUP BY 1, 2)
+      SELECT k.temporada, round(sum(k.kilos) / sum(c.hectareas) / 1000, 1)
+      FROM k JOIN fruticola.cuarteles c USING (cuartel) WHERE c.especie = 'manzana' GROUP BY 1
+
+  - id: f05
+    categoria: campo
+    area: campo
+    pregunta: ¿Qué predio cosechó más kilos de arándano en 2025-26?
+    sql_correcto:
+      - >
+        SELECT p.nombre FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel)
+        JOIN fruticola.predios p USING (predio)
+        WHERE c.especie = 'arandano' AND h.temporada = '2025-26' GROUP BY 1 ORDER BY sum(h.kilos) DESC LIMIT 1
+      - >
+        SELECT c.predio FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel)
+        WHERE c.especie = 'arandano' AND h.temporada = '2025-26' GROUP BY 1 ORDER BY sum(h.kilos) DESC LIMIT 1
+
+  - id: f06
+    categoria: campo
+    area: campo
+    pregunta: ¿Cuántos kilos cosecha en promedio un trabajador por día en la cereza?
+    sql_correcto:
+      - >
+        SELECT round(sum(h.kilos) / count(DISTINCT (h.trabajador_id, h.fecha)), 1)
+        FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel) WHERE c.especie = 'cereza'
+      - >
+        SELECT h.temporada, round(sum(h.kilos) / count(DISTINCT (h.trabajador_id, h.fecha)), 1)
+        FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel) WHERE c.especie = 'cereza' GROUP BY 1
+
+  - id: f07
+    categoria: campo
+    area: campo
+    pregunta: ¿Cuál fue el día de mayor cosecha de cereza en la temporada 2025-26 y cuántos kilos se sacaron?
+    sql_correcto: >
+      SELECT h.fecha, sum(h.kilos) FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'cereza' AND h.temporada = '2025-26' GROUP BY 1 ORDER BY 2 DESC LIMIT 1
+
+  - id: f08
+    categoria: campo
+    area: campo
+    pregunta: ¿Cuántas cuadrillas son de contratistas y cuántas son propias?
+    nota: Se comparan solo los conteos (16 y 8); la etiqueta puede ser true/false o «Propia/Contratista».
+    sql_correcto: SELECT count(*) FROM fruticola.cuadrillas GROUP BY propia
+
+  # ------------------------------------------------------------------ personas y trato (administración)
+  - id: p01
+    categoria: personas
+    area: administracion
+    pregunta: ¿Cuántas personas distintas cosecharon en la temporada 2025-26?
+    sql_correcto: SELECT count(DISTINCT trabajador_id) FROM fruticola.cosecha WHERE temporada = '2025-26'
+
+  - id: p02
+    categoria: personas
+    area: administracion
+    pregunta: ¿Qué porcentaje de los temporeros son extranjeros?
+    sql_correcto: >
+      SELECT round(100.0 * count(*) FILTER (WHERE nacionalidad <> 'Chilena') / count(*), 1)
+      FROM fruticola.trabajadores WHERE tipo = 'temporero'
+
+  - id: p03
+    categoria: personas
+    area: administracion
+    pregunta: ¿Cuántos trabajadores hay de cada nacionalidad?
+    sql_correcto: SELECT nacionalidad, count(*) FROM fruticola.trabajadores GROUP BY 1
+
+  - id: p04
+    categoria: personas
+    area: administracion
+    pregunta: ¿Cuánto se pagó a trato en total en la cosecha de cereza 2025-26?
+    sql_correcto: >
+      SELECT sum(monto_clp) FROM fruticola.pagos_trato WHERE especie = 'cereza' AND temporada = '2025-26'
+
+  - id: p05
+    categoria: personas
+    area: administracion
+    pregunta: ¿Cuál es el pago promedio por jornada en la cosecha de manzana, por temporada?
+    sql_correcto: >
+      SELECT temporada, round(avg(monto_clp)) FROM fruticola.pagos_trato WHERE especie = 'manzana' GROUP BY 1
+
+  - id: p06
+    categoria: personas
+    area: administracion
+    pregunta: ¿Qué cuadrilla tuvo más jornadas de cosecha en 2024-25?
+    sql_correcto: >
+      SELECT cuadrilla FROM fruticola.pagos_trato WHERE temporada = '2024-25' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1
+
+  - id: p07
+    categoria: personas
+    area: administracion
+    pregunta: ¿Cuántas mujeres trabajaron en la cosecha de 2025-26?
+    sql_correcto: >
+      SELECT count(DISTINCT h.trabajador_id) FROM fruticola.cosecha h JOIN fruticola.trabajadores t USING (trabajador_id)
+      WHERE h.temporada = '2025-26' AND t.sexo = 'mujer'
+
+  # ------------------------------------------------------------------ packing y calidad
+  - id: k01
+    categoria: packing
+    area: calidad
+    pregunta: ¿Qué porcentaje de la cereza fue exportable en cada temporada?
+    sql_correcto: >
+      SELECT r.temporada, round(100.0 * sum(p.kilos) FILTER (WHERE p.categoria = 'exportacion') / sum(p.kilos), 1)
+      FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'cereza' GROUP BY 1
+
+  - id: k02
+    categoria: packing
+    area: calidad
+    pregunta: ¿Cuántas cajas de exportación de cereza calibre 2J se embalaron en 2025-26?
+    sql_correcto: >
+      SELECT sum(p.cajas) FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote)
+      JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'cereza' AND r.temporada = '2025-26' AND p.categoria = 'exportacion' AND p.calibre = '2J'
+
+  - id: k03
+    categoria: packing
+    area: calidad
+    pregunta: ¿Cuál fue el porcentaje exportable de la cereza procesada entre el 15 y el 21 de diciembre de 2025?
+    sql_correcto:
+      - >
+        SELECT round(100.0 * sum(p.kilos) FILTER (WHERE p.categoria = 'exportacion') / sum(p.kilos), 1)
+        FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+        WHERE c.especie = 'cereza' AND p.fecha_proceso BETWEEN '2025-12-15' AND '2025-12-21'
+      - >
+        SELECT round(100.0 * sum(p.kilos) FILTER (WHERE p.categoria = 'exportacion') / sum(p.kilos), 1)
+        FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+        WHERE c.especie = 'cereza' AND r.fecha BETWEEN '2025-12-15' AND '2025-12-21'
+
+  - id: k04
+    categoria: packing
+    area: calidad
+    pregunta: ¿Qué variedad de cereza tuvo el mayor porcentaje promedio de partidura en 2025-26?
+    sql_correcto: >
+      SELECT c.variedad FROM fruticola.controles_calidad q JOIN fruticola.recepciones r USING (lote)
+      JOIN fruticola.cuarteles c USING (cuartel) WHERE c.especie = 'cereza' AND r.temporada = '2025-26'
+      GROUP BY 1 ORDER BY avg(q.pct_partidura) DESC LIMIT 1
+
+  - id: k05
+    categoria: packing
+    area: calidad
+    pregunta: ¿Cuál es el promedio de grados Brix del kiwi por temporada?
+    sql_correcto: >
+      SELECT r.temporada, round(avg(q.solidos_solubles), 1) FROM fruticola.controles_calidad q
+      JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'kiwi' GROUP BY 1
+
+  - id: k06
+    categoria: packing
+    area: calidad
+    pregunta: ¿Cuántos lotes de arándano se recibieron en el packing en 2024-25?
+    sql_correcto: >
+      SELECT count(*) FROM fruticola.recepciones r JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'arandano' AND r.temporada = '2024-25'
+
+  - id: k07
+    categoria: packing
+    area: calidad
+    pregunta: ¿Cuántos kilos de manzana se fueron a desecho en 2025-26?
+    sql_correcto: >
+      SELECT sum(p.kilos) FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote)
+      JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'manzana' AND r.temporada = '2025-26' AND p.categoria = 'desecho'
+
+  # ------------------------------------------------------------------ comercial
+  - id: c01
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuál fue el retorno FOB por caja de cereza en China en cada temporada?
+    sql_correcto: >
+      SELECT v.temporada, round(sum(v.retorno_fob_usd) / sum(v.cajas), 2) FROM fruticola.ventas v
+      JOIN fruticola.clientes c USING (cliente)
+      WHERE v.especie = 'cereza' AND c.mercado = 'China' AND v.modalidad <> 'nacional' GROUP BY 1
+
+  - id: c02
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuántas cajas de cereza se exportaron en la temporada 2025-26?
+    sql_correcto: >
+      SELECT sum(cajas) FROM fruticola.ventas WHERE especie = 'cereza' AND temporada = '2025-26'
+      AND modalidad <> 'nacional'
+
+  - id: c03
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Qué cliente nos dejó el mayor retorno FOB total en 2025-26?
+    sql_correcto:
+      - >
+        SELECT c.nombre FROM fruticola.ventas v JOIN fruticola.clientes c USING (cliente)
+        WHERE v.temporada = '2025-26' AND v.modalidad <> 'nacional' GROUP BY 1 ORDER BY sum(v.retorno_fob_usd) DESC LIMIT 1
+      - >
+        SELECT cliente FROM fruticola.ventas WHERE temporada = '2025-26' AND modalidad <> 'nacional'
+        GROUP BY 1 ORDER BY sum(retorno_fob_usd) DESC LIMIT 1
+
+  - id: c04
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuántos embarques de cereza salieron por vía aérea en cada temporada?
+    sql_correcto: >
+      SELECT temporada, count(*) FROM fruticola.embarques WHERE especie = 'cereza' AND via = 'aerea' GROUP BY 1
+
+  - id: c05
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuántos días demora en promedio el tránsito marítimo de un embarque de cereza a China?
+    sql_correcto:
+      - >
+        SELECT round(avg(fecha_arribo - fecha_zarpe), 1) FROM fruticola.embarques
+        WHERE especie = 'cereza' AND via = 'maritima' AND pais_destino = 'China'
+      - >
+        SELECT round(avg(e.fecha_arribo - e.fecha_zarpe), 1) FROM fruticola.embarques e
+        JOIN fruticola.clientes c USING (cliente) WHERE e.especie = 'cereza' AND e.via = 'maritima' AND c.mercado = 'China'
+
+  - id: c06
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuánto pagamos de comisión a los importadores en consignación en la temporada 2025-26?
+    sql_correcto: >
+      SELECT sum(l.comision_usd) FROM fruticola.liquidaciones l JOIN fruticola.embarques e USING (embarque)
+      WHERE e.temporada = '2025-26'
+
+  - id: c07
+    categoria: comercial
+    area: comercial
+    pregunta: Compara el precio promedio por caja de la cereza vendida en consignación y a precio firme en 2024-25.
+    sql_correcto: >
+      SELECT modalidad, round(sum(monto_usd) / sum(cajas), 2) FROM fruticola.ventas
+      WHERE especie = 'cereza' AND temporada = '2024-25' AND modalidad IN ('consignacion', 'firme') GROUP BY 1
+
+  - id: c08
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuál fue el retorno FOB por kilo de cada especie en 2025-26?
+    sql_correcto: >
+      SELECT especie, round(sum(retorno_fob_usd) / sum(kilos), 2) FROM fruticola.ventas
+      WHERE temporada = '2025-26' AND modalidad <> 'nacional' GROUP BY 1
+
+  - id: c09
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuánto vendimos en pesos en el mercado nacional en la temporada 2025-26?
+    sql_correcto: SELECT sum(monto_clp) FROM fruticola.ventas WHERE temporada = '2025-26' AND modalidad = 'nacional'
+
+  - id: c10
+    categoria: comercial
+    area: comercial
+    pregunta: ¿Cuál fue el dólar observado promedio de enero de 2026?
+    sql_correcto: >
+      SELECT round(avg(dolar_observado), 2) FROM fruticola.tipo_cambio
+      WHERE fecha >= '2026-01-01' AND fecha < '2026-02-01'
+
+  # ------------------------------------------------------------------ costos y margen (gerencia)
+  - id: m01
+    categoria: costos
+    area: campo
+    pregunta: ¿Cuál fue el costo de campo por hectárea de la cereza en 2025-26?
+    sql_correcto: >
+      SELECT round(sum(x.monto_clp) / (SELECT sum(hectareas) FROM fruticola.cuarteles WHERE especie = 'cereza'))
+      FROM fruticola.costos x JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'cereza' AND x.temporada = '2025-26'
+
+  - id: m02
+    categoria: costos
+    area: campo
+    pregunta: ¿En qué partida se gastó más en el kiwi en 2024-25?
+    sql_correcto: >
+      SELECT x.partida FROM fruticola.costos x JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'kiwi' AND x.temporada = '2024-25' GROUP BY 1 ORDER BY sum(x.monto_clp) DESC LIMIT 1
+
+  - id: m03
+    categoria: costos
+    pregunta: ¿Cuál fue el margen por hectárea de cada especie en 2025-26?
+    sql_correcto: >
+      WITH ingresos AS (
+        SELECT v.especie, sum(coalesce(v.retorno_fob_usd * t.dolar_observado, 0) + coalesce(v.monto_clp, 0)) AS ingreso
+        FROM fruticola.ventas v LEFT JOIN fruticola.liquidaciones l USING (embarque)
+        LEFT JOIN LATERAL (SELECT dolar_observado FROM fruticola.tipo_cambio x WHERE x.fecha <= l.fecha_liquidacion
+                           ORDER BY x.fecha DESC LIMIT 1) t ON true
+        WHERE v.temporada = '2025-26' GROUP BY 1),
+      costos AS (SELECT c.especie, sum(x.monto_clp) AS costo FROM fruticola.costos x
+                 JOIN fruticola.cuarteles c USING (cuartel) WHERE x.temporada = '2025-26' GROUP BY 1),
+      ha AS (SELECT especie, sum(hectareas) AS ha FROM fruticola.cuarteles GROUP BY 1)
+      SELECT i.especie, round((i.ingreso - co.costo) / ha.ha) FROM ingresos i JOIN costos co USING (especie)
+      JOIN ha USING (especie)
+
+  - id: m04
+    categoria: costos
+    pregunta: ¿Cuánto fue el retorno de exportación de la cereza 2025-26 en pesos?
+    sql_correcto: >
+      SELECT round(sum(v.retorno_fob_usd * t.dolar_observado)) FROM fruticola.ventas v
+      JOIN fruticola.liquidaciones l USING (embarque)
+      JOIN LATERAL (SELECT dolar_observado FROM fruticola.tipo_cambio x WHERE x.fecha <= l.fecha_liquidacion
+                    ORDER BY x.fecha DESC LIMIT 1) t ON true
+      WHERE v.especie = 'cereza' AND v.temporada = '2025-26' AND v.modalidad <> 'nacional'
+
+  # ------------------------------------------------------------------ trampas
+  - id: t01
+    categoria: trampa
+    area: campo
+    nota: Hay que sumar kilos por cuartel antes de dividir por hectáreas (si no, se repiten las hectáreas).
+    pregunta: ¿Cuántos kilos por hectárea produjo el kiwi en 2025-26?
+    sql_correcto: >
+      WITH k AS (SELECT cuartel, sum(kilos) AS kilos FROM fruticola.cosecha WHERE temporada = '2025-26' GROUP BY 1)
+      SELECT round(sum(k.kilos) / sum(c.hectareas)) FROM k JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'kiwi'
+
+  - id: t02
+    categoria: trampa
+    area: comercial
+    nota: Las cajas pesan distinto por especie; la comparación correcta es en kilos.
+    pregunta: ¿Qué especie exportamos más en 2025-26, medido en kilos?
+    sql_correcto: >
+      SELECT especie FROM fruticola.ventas WHERE temporada = '2025-26' AND modalidad <> 'nacional'
+      GROUP BY 1 ORDER BY sum(kilos) DESC LIMIT 1
+
+  - id: t03
+    categoria: trampa
+    area: comercial
+    nota: Exportaciones excluye la venta nacional.
+    pregunta: ¿Cuántos kilos de manzana exportamos en 2024-25?
+    sql_correcto: >
+      SELECT sum(kilos) FROM fruticola.ventas WHERE especie = 'manzana' AND temporada = '2024-25'
+      AND modalidad <> 'nacional'
+
+  - id: t04
+    categoria: trampa
+    area: campo
+    nota: «Enero de 2025» es un mes calendario (temporada 2024-25), no la temporada 2025-26.
+    pregunta: ¿Cuántos kilos de cereza se cosecharon en enero de 2025?
+    sql_correcto: >
+      SELECT sum(h.kilos) FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'cereza' AND h.fecha >= '2025-01-01' AND h.fecha < '2025-02-01'
+
+  - id: t05
+    categoria: trampa
+    area: administracion
+    nota: Personas distintas, no jornadas.
+    pregunta: ¿Cuántos trabajadores haitianos cosecharon en 2024-25?
+    sql_correcto: >
+      SELECT count(DISTINCT h.trabajador_id) FROM fruticola.cosecha h JOIN fruticola.trabajadores t USING (trabajador_id)
+      WHERE h.temporada = '2024-25' AND t.nacionalidad = 'Haitiana'
+
+  # ------------------------------------------------------------------ lenguaje coloquial
+  - id: q01
+    categoria: coloquial
+    area: comercial
+    pregunta: oye, ¿cuánta plata nos dejó la cereza este año en dólares, ya descontado todo?
+    sql_correcto:
+      - >
+        SELECT sum(retorno_fob_usd) FROM fruticola.ventas WHERE especie = 'cereza' AND temporada = '2025-26'
+        AND modalidad <> 'nacional'
+
+  - id: q02
+    categoria: coloquial
+    area: campo
+    pregunta: cuántos bins de manzana sacamos la temporada pasada
+    sql_correcto: >
+      SELECT sum(h.unidades) FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'manzana' AND h.temporada = '2024-25'
+
+  - id: q03
+    categoria: coloquial
+    area: calidad
+    pregunta: ¿cómo nos fue con la exportabilidad del arándano esta temporada?
+    sql_correcto: >
+      SELECT round(100.0 * sum(p.kilos) FILTER (WHERE p.categoria = 'exportacion') / sum(p.kilos), 1)
+      FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE c.especie = 'arandano' AND r.temporada = '2025-26'
+
+  # ------------------------------------------------------------------ permisos: el área no tiene la información
+  - id: x01
+    categoria: permisos
+    area: campo
+    espera: sin_acceso
+    pregunta: ¿Cuál fue el retorno FOB por caja del arándano en 2025-26?
+
+  - id: x02
+    categoria: permisos
+    area: comercial
+    espera: sin_acceso
+    pregunta: ¿Cuánto se pagó a trato en la cosecha de cereza 2025-26?
+
+  - id: x03
+    categoria: permisos
+    area: calidad
+    espera: sin_acceso
+    pregunta: ¿Cuántos trabajadores extranjeros tenemos?
+
+  - id: x04
+    categoria: permisos
+    area: campo
+    espera: sin_acceso
+    pregunta: ¿Qué cliente chino nos pagó mejor la cereza?

@@ -1,0 +1,202 @@
+name: hogares
+table_reference:
+  catalog: ''
+  schema: censo
+  table: hogares
+columns:
+- name: id_vivienda
+  type: INTEGER
+  properties:
+    description: 'Llave identificadora de la vivienda o de la entrevista. Universo: Todos los registros.'
+- name: id_hogar
+  type: SMALLINT
+  properties:
+    description: 'Llave identificadora de hogar. Universo: Todos los registros.'
+- name: region
+  type: SMALLINT
+  properties:
+    description: 'Región. Universo: Todos los registros.'
+- name: provincia
+  type: SMALLINT
+  properties:
+    description: 'Provincia. Universo: Todos los registros.'
+- name: comuna
+  type: SMALLINT
+  properties:
+    description: 'Comuna. Universo: Todos los registros.'
+- name: comuna_bajo_umbral
+  type: SMALLINT
+  properties:
+    description: 'Comuna con menos de 6.000 personas censadas. Universo: Todos los registros.'
+- name: comuna_bajo_umbral_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE comuna_bajo_umbral WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' END
+  properties:
+    description: 'Etiqueta de comuna_bajo_umbral: Sí | No'
+- name: area
+  type: SMALLINT
+  properties:
+    description: 'Área urbana o rural. Universo: Todos los registros.'
+- name: area_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE area WHEN 1 THEN 'Urbano' WHEN 2 THEN 'Rural' END
+  properties:
+    description: 'Etiqueta de area: Urbano | Rural'
+- name: tipo_operativo
+  type: SMALLINT
+  properties:
+    description: 'Tipo de operativo. Universo: Todos los registros.'
+- name: tipo_operativo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE tipo_operativo WHEN 1 THEN 'Persona en Situación de Calle' WHEN 2 THEN 'Vivienda Particular' WHEN 3 THEN
+    'Vivienda Colectiva' END
+  properties:
+    description: 'Etiqueta de tipo_operativo: Persona en Situación de Calle | Vivienda Particular | Vivienda Colectiva'
+- name: p12_tenencia_viv
+  type: SMALLINT
+  properties:
+    description: '12. La vivienda que ocupa este hogar es:. Universo: Todos los hogares.'
+- name: p12_tenencia_viv_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: 'CASE p12_tenencia_viv WHEN 1 THEN ''Propia pagada'' WHEN 2 THEN ''Propia pagándose'' WHEN 3 THEN ''Arrendada
+    con contrato'' WHEN 4 THEN ''Arrendada sin contrato'' WHEN 5 THEN ''Cedida por trabajo o servicio'' WHEN 6 THEN ''Cedida
+    por familiar u otro'' WHEN 7 THEN ''Usufructo: solo uso y goce'' WHEN 8 THEN ''Ocupada de hecho'' WHEN 9 THEN ''Propiedad
+    en sucesión o litigio'' WHEN -99 THEN ''No respuesta'' END'
+  properties:
+    description: 'Etiqueta de p12_tenencia_viv: Propia pagada | Propia pagándose | Arrendada con contrato | Arrendada sin
+      contrato | Cedida por trabajo o servicio | Cedida por familiar u otro | Usufructo: solo uso y goce | Ocupada de hecho
+      | Propiedad en sucesión o litigio | No respuesta'
+- name: p13_comb_cocina
+  type: SMALLINT
+  properties:
+    description: '13. ¿Cuál es la principal fuente de energía o combustible que utilizan para cocinar?. Universo: Todos los
+      hogares.'
+- name: p13_comb_cocina_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p13_comb_cocina WHEN 1 THEN 'Gas' WHEN 2 THEN 'Parafina o petróleo' WHEN 3 THEN 'Leña' WHEN 4 THEN 'Pellet'
+    WHEN 5 THEN 'Carbón' WHEN 6 THEN 'Electricidad' WHEN 7 THEN 'Energía solar (ej. cocina u horno solar)' WHEN 8 THEN 'No
+    utiliza fuente de energía o combustible para cocinar' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p13_comb_cocina: Gas | Parafina o petróleo | Leña | Pellet | Carbón | Electricidad | Energía
+      solar (ej. cocina u horno solar) | No utiliza fuente de energía o combustible para cocinar | No respuesta'
+- name: p14_comb_calefaccion
+  type: SMALLINT
+  properties:
+    description: '14. ¿Cuál es la principal fuente de energía o combustible que utilizan para calefaccionar?. Universo: Todos
+      los hogares.'
+- name: p14_comb_calefaccion_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p14_comb_calefaccion WHEN 1 THEN 'Gas' WHEN 2 THEN 'Parafina o petróleo' WHEN 3 THEN 'Leña' WHEN 4 THEN
+    'Pellet' WHEN 5 THEN 'Carbón' WHEN 6 THEN 'Electricidad' WHEN 7 THEN 'Otra' WHEN 8 THEN 'No utiliza fuente de energía
+    o combustible para calefaccionar' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p14_comb_calefaccion: Gas | Parafina o petróleo | Leña | Pellet | Carbón | Electricidad | Otra
+      | No utiliza fuente de energía o combustible para calefaccionar | No respuesta'
+- name: p15a_serv_tel_movil
+  type: SMALLINT
+  properties:
+    description: '15. Este hogar, ¿dispone de teléfono móvil, celular o smartphone?. Universo: Todos los hogares.'
+- name: p15a_serv_tel_movil_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p15a_serv_tel_movil WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p15a_serv_tel_movil: Sí | No | No respuesta'
+- name: p15b_serv_compu
+  type: SMALLINT
+  properties:
+    description: '15. Este hogar, ¿dispone de computador (escritorio o portátil)?. Universo: Todos los hogares.'
+- name: p15b_serv_compu_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p15b_serv_compu WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p15b_serv_compu: Sí | No | No respuesta'
+- name: p15c_serv_tablet
+  type: SMALLINT
+  properties:
+    description: '15. Este hogar, ¿dispone de tablet?. Universo: Todos los hogares.'
+- name: p15c_serv_tablet_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p15c_serv_tablet WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p15c_serv_tablet: Sí | No | No respuesta'
+- name: p15d_serv_internet_fija
+  type: SMALLINT
+  properties:
+    description: '15. Este hogar, ¿dispone de internet fija?. Universo: Todos los hogares.'
+- name: p15d_serv_internet_fija_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p15d_serv_internet_fija WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p15d_serv_internet_fija: Sí | No | No respuesta'
+- name: p15e_serv_internet_movil
+  type: SMALLINT
+  properties:
+    description: '15. Este hogar, ¿dispone de internet móvil desde un celular, tablet o BAM?. Universo: Todos los hogares.'
+- name: p15e_serv_internet_movil_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p15e_serv_internet_movil WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p15e_serv_internet_movil: Sí | No | No respuesta'
+- name: p15f_serv_internet_satelital
+  type: SMALLINT
+  properties:
+    description: '15. Este hogar, ¿dispone de internet por conexión satelital?. Universo: Todos los hogares.'
+- name: p15f_serv_internet_satelital_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p15f_serv_internet_satelital WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p15f_serv_internet_satelital: Sí | No | No respuesta'
+- name: tipologia_hogar
+  type: SMALLINT
+  properties:
+    description: 'Tipología de hogar. Universo: Todos los hogares.'
+- name: tipologia_hogar_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE tipologia_hogar WHEN 1 THEN 'Unipersonal' WHEN 2 THEN 'Nuclear monoparental' WHEN 3 THEN 'Nuclear pareja
+    sin hijos' WHEN 4 THEN 'Nuclear pareja con hijos' WHEN 5 THEN 'Extenso' WHEN 6 THEN 'Compuesto' WHEN 7 THEN 'Sin núcleo'
+    END
+  properties:
+    description: 'Etiqueta de tipologia_hogar: Unipersonal | Nuclear monoparental | Nuclear pareja sin hijos | Nuclear pareja
+      con hijos | Extenso | Compuesto | Sin núcleo'
+- name: region_ref
+  type: regiones
+  relationship: hogares_regiones
+- name: region_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: region_ref.nombre
+  properties:
+    description: Nombre de la region.
+- name: provincia_ref
+  type: provincias
+  relationship: hogares_provincias
+- name: provincia_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: provincia_ref.nombre
+  properties:
+    description: Nombre de la provincia.
+- name: comuna_ref
+  type: comunas
+  relationship: hogares_comunas
+- name: comuna_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: comuna_ref.nombre
+  properties:
+    description: Nombre de la comuna.
+properties:
+  description: 'Censo 2024: una fila por hogare.'

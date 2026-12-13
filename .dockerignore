@@ -1,0 +1,13 @@
+.venv
+.env
+.git
+data
+eval
+docs
+**/__pycache__
+semantica/wren
+services/postgres
+dominios/*/documentos.jsonl
+dominios/*/generar_*.py
+dominios/*/esquema.sql
+dominios/*/carga.yml

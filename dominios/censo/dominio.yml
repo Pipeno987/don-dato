@@ -1,0 +1,40 @@
+# Censo 2024 (INE): el dominio del piloto. Su capa semántica sigue en semantica/censo.yml y su contexto es el
+# contexto B de la Fase 2 (semantica/contexto.py), con el catálogo de códigos del INE.
+
+nombre: Censo 2024
+esquema: censo
+modelo_id: asistente-censo
+modelo_nombre: Asistente Censo 2024
+contexto: censo
+fuente: Censo 2024, base del INE
+descripcion: >
+  Censo de Población y Vivienda 2024 de Chile (INE).
+descripcion_datos: >
+  la base de datos del Censo 2024 (personas, hogares, viviendas por región y comuna)
+descripcion_documentos: >
+  documentos de texto: metodología y definiciones del censo (qué es un hogar, cómo se imputó
+  la edad, qué es la indeterminación geográfica), notas técnicas, y reclamos de clientes
+
+# Sin áreas: todos los usuarios del modelo ven todas las tablas del censo.
+# Grupo de Open WebUI → grupos de los documentos que ve. "*" = cualquier usuario del modelo.
+grupos_documentos:
+  "*": [todos]
+  atencion_clientes: [atencion_clientes]
+
+sugerencias:
+  - ¿Cuántas personas viven en la comuna de Temuco?
+  - ¿Qué porcentaje de los hogares tiene jefatura femenina en la Región de Los Lagos?
+  - ¿Cómo se imputaron los datos faltantes en el Censo 2024?
+  - ¿Qué reclamos hay por despachos que no llegaron?
+
+# Open WebUI (services/open-webui/configurar.py): grupos que ven este modelo y usuarios de prueba
+# (correo y clave en .env: <clave>_EMAIL y <clave>_PASSWORD).
+open_webui:
+  grupos:
+    usuarios: Personas con acceso al asistente
+    atencion_clientes: Pueden consultar los reclamos de clientes (datos personales enmascarados)
+  descripcion: >
+    Pregunta por cifras del Censo 2024 (responde con SQL) o por su metodología y los reclamos (responde con citas).
+  usuarios_prueba:
+    - {nombre: Analista de prueba, clave: PRUEBA_ANALISTA, grupos: [usuarios, atencion_clientes]}
+    - {nombre: Visita de prueba, clave: PRUEBA_VISITA, grupos: [usuarios]}

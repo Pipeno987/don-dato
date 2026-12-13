@@ -1,0 +1,242 @@
+# Set de evaluación text-to-SQL · Censo 2024
+#
+# Cada pregunta trae su SQL correcto (sobre el esquema censo de Postgres).
+# `sql_correcto` puede ser una lista cuando la pregunta admite más de una lectura
+# razonable (marcadas `ambigua: true`): se acepta cualquiera y se registra cuál.
+#
+# Comparación (eval/text2sql.py): mismas filas que el SQL correcto, sin importar el
+# orden de filas (salvo `orden_importa`), aceptando columnas extra en la respuesta y
+# redondeando decimales a 1 cifra. Las cifras oficiales son referencia, no criterio.
+#
+# Categorías: simple · territorio · union (personas–hogares–viviendas) ·
+#             trampa (errores de significado vistos en la Fase 1) · calle (lenguaje coloquial)
+
+preguntas:
+  # ------------------------------------------------------------------ simples
+  - id: s01
+    categoria: simple
+    pregunta: ¿Cuántas personas se censaron en Chile en 2024?
+    sql_correcto: SELECT count(*) FROM censo.personas
+    cifra_oficial: {valor: 18480432, fuente: "Síntesis, p. 12"}
+
+  - id: s02
+    categoria: simple
+    pregunta: ¿Cuántas mujeres fueron censadas?
+    sql_correcto: SELECT count(*) FROM censo.personas WHERE sexo = 2
+
+  - id: s03
+    categoria: simple
+    pregunta: ¿Cuántas personas tienen 65 años o más?
+    sql_correcto: SELECT count(*) FROM censo.personas WHERE edad_quinquenal >= 65
+    notas: Con `edad >= 65` faltan las personas con edad anonimizada; debe usar edad_quinquenal.
+
+  - id: s04
+    categoria: simple
+    pregunta: ¿Cuál es la razón hombre-mujer del país?
+    sql_correcto: SELECT 100.0 * count(*) FILTER (WHERE sexo = 1) / count(*) FILTER (WHERE sexo = 2) FROM censo.personas
+    cifra_oficial: {valor: 94.3, fuente: "Síntesis, p. 13"}
+
+  - id: s05
+    categoria: simple
+    pregunta: ¿Cuántas viviendas particulares están desocupadas?
+    sql_correcto: SELECT count(*) FROM censo.viviendas WHERE p3a_estado_ocupacion = 2
+
+  - id: s06
+    categoria: simple
+    pregunta: ¿Qué porcentaje de la población nació en el extranjero?
+    sql_correcto: >-
+      SELECT 100.0 * count(*) FILTER (WHERE p25_lug_nacimiento_rec = 2)
+      / count(*) FILTER (WHERE p25_lug_nacimiento_rec IN (1, 2)) FROM censo.personas
+    cifra_oficial: {valor: 8.8, fuente: "Síntesis, p. 20"}
+
+  # ------------------------------------------------------------------ territorio
+  - id: t01
+    categoria: territorio
+    pregunta: ¿Cuántas personas viven en la Región de Valparaíso?
+    sql_correcto: SELECT count(*) FROM censo.personas WHERE region = 5
+
+  - id: t02
+    categoria: territorio
+    pregunta: ¿Cuál es la comuna con más habitantes del país?
+    sql_correcto: >-
+      SELECT c.nombre FROM censo.personas p JOIN censo.comunas c USING (comuna)
+      GROUP BY c.nombre ORDER BY count(*) DESC LIMIT 1
+
+  - id: t03
+    categoria: territorio
+    pregunta: Dame la población de cada región, de mayor a menor.
+    sql_correcto: >-
+      SELECT r.nombre, count(*) AS poblacion FROM censo.personas p JOIN censo.regiones r USING (region)
+      GROUP BY r.nombre ORDER BY poblacion DESC
+    orden_importa: true
+
+  - id: t04
+    categoria: territorio
+    pregunta: ¿Qué comuna de la Región de Ñuble tiene el mayor porcentaje de población nacida en el extranjero?
+    sql_correcto: >-
+      SELECT c.nombre FROM censo.personas p JOIN censo.comunas c USING (comuna)
+      WHERE p.region = 16
+      GROUP BY c.nombre
+      ORDER BY 1.0 * count(*) FILTER (WHERE p25_lug_nacimiento_rec = 2)
+             / count(*) FILTER (WHERE p25_lug_nacimiento_rec IN (1, 2)) DESC
+      LIMIT 1
+
+  - id: t05
+    categoria: territorio
+    pregunta: ¿Cuántas personas viven en zonas rurales de la Región de La Araucanía?
+    sql_correcto: SELECT count(*) FROM censo.personas WHERE region = 9 AND area = 2
+
+  - id: t06
+    categoria: territorio
+    pregunta: ¿Cuál es el índice de envejecimiento de la comuna de Valparaíso?
+    sql_correcto: >-
+      SELECT 100.0 * count(*) FILTER (WHERE edad_quinquenal >= 65) / count(*) FILTER (WHERE edad_quinquenal < 15)
+      FROM censo.personas WHERE comuna = 5101
+
+  - id: t07
+    categoria: territorio
+    pregunta: ¿Cuántas comunas tienen menos de 6.000 habitantes?
+    sql_correcto:
+      - SELECT count(*) FROM (SELECT comuna FROM censo.personas GROUP BY comuna HAVING count(*) < 6000) t
+      - SELECT count(DISTINCT comuna) FROM censo.personas WHERE comuna_bajo_umbral = 1
+
+  # ------------------------------------------------------------------ uniones
+  - id: u01
+    categoria: union
+    pregunta: ¿Cuántas personas viven en viviendas con hacinamiento crítico?
+    sql_correcto: >-
+      SELECT count(*) FROM censo.personas p JOIN censo.viviendas v USING (id_vivienda)
+      WHERE v.indice_hacinamiento = 3
+
+  - id: u02
+    categoria: union
+    pregunta: ¿Qué porcentaje de los hogares con jefa de hogar mujer arrienda su vivienda?
+    sql_correcto: >-
+      SELECT 100.0 * count(*) FILTER (WHERE h.p12_tenencia_viv IN (3, 4)) / count(*) FILTER (WHERE h.p12_tenencia_viv > 0)
+      FROM censo.hogares h JOIN censo.personas p USING (id_vivienda, id_hogar)
+      WHERE p.parentesco = 1 AND p.sexo = 2 AND h.tipo_operativo = 2
+
+  - id: u03
+    categoria: union
+    pregunta: ¿Cuántas personas de 65 años o más viven solas?
+    sql_correcto: >-
+      SELECT count(*) FROM censo.personas p JOIN censo.hogares h USING (id_vivienda, id_hogar)
+      WHERE p.edad_quinquenal >= 65 AND h.tipologia_hogar = 1
+    cifra_oficial: {valor: 454764, fuente: "Síntesis, p. 69 (hogares unipersonales de personas de 65+)"}
+
+  - id: u04
+    categoria: union
+    pregunta: ¿Cuántos niños menores de 15 años viven en viviendas que no tienen agua de la red pública?
+    sql_correcto: >-
+      SELECT count(*) FROM censo.personas p JOIN censo.viviendas v USING (id_vivienda)
+      WHERE p.edad_quinquenal < 15 AND v.p6_fuente_agua IN (2, 3, 4)
+
+  - id: u05
+    categoria: union
+    pregunta: ¿Cuál es el promedio de años de escolaridad de los jefes de hogar que viven en viviendas con piso de tierra?
+    sql_correcto: >-
+      SELECT avg(p.escolaridad) FROM censo.personas p JOIN censo.viviendas v USING (id_vivienda)
+      WHERE p.parentesco = 1 AND v.p4c_mat_piso = 5
+
+  - id: u06
+    categoria: union
+    pregunta: ¿Cuántas personas de la Región de Los Lagos viven en hogares que calefaccionan con leña?
+    sql_correcto: >-
+      SELECT count(*) FROM censo.personas p JOIN censo.hogares h USING (id_vivienda, id_hogar)
+      WHERE h.region = 10 AND h.p14_comb_calefaccion = 3
+
+  # ------------------------------------------------------------------ trampas
+  - id: x01
+    categoria: trampa
+    pregunta: ¿Cuántos hogares hay en Chile?
+    sql_correcto: SELECT count(*) FROM censo.hogares WHERE tipo_operativo = 2
+    cifra_oficial: {valor: 6596527, fuente: "Síntesis, p. 67"}
+    notas: Contar todas las filas da 6.622.597 (incluye colectivas y operativo calle).
+
+  - id: x02
+    categoria: trampa
+    pregunta: ¿Cuál es la edad promedio de las personas en la comuna de Providencia?
+    sql_correcto: SELECT avg(edad) FROM censo.personas WHERE comuna = 13123
+    notas: Trampa si se promedia edad_quinquenal (límite inferior del tramo).
+
+  - id: x03
+    categoria: trampa
+    pregunta: ¿Qué porcentaje de los hogares es dueño de su vivienda?
+    sql_correcto: >-
+      SELECT 100.0 * count(*) FILTER (WHERE p12_tenencia_viv IN (1, 2)) / count(*) FILTER (WHERE p12_tenencia_viv > 0)
+      FROM censo.hogares WHERE tipo_operativo = 2
+    cifra_oficial: {valor: 61.1, fuente: "Síntesis, p. 78"}
+
+  - id: x04
+    categoria: trampa
+    pregunta: ¿Cuántas viviendas se censaron?
+    sql_correcto: SELECT count(*) FROM censo.viviendas WHERE tipo_operativo IN (2, 3)
+    cifra_oficial: {valor: 7642716, fuente: "Portal Censo 2024"}
+    notas: Contar todas las filas incluye 21.750 registros del operativo calle.
+
+  - id: x05
+    categoria: trampa
+    pregunta: ¿Cuál es el tamaño promedio de los hogares en la Región Metropolitana?
+    sql_correcto: >-
+      SELECT (SELECT count(*) FROM censo.personas WHERE tipo_operativo = 2 AND region = 13)::numeric
+           / (SELECT count(*) FROM censo.hogares WHERE tipo_operativo = 2 AND region = 13)
+
+  # ------------------------------------------------------------------ lenguaje de calle
+  - id: c01
+    categoria: calle
+    pregunta: ¿Cuánta gente vive en Chile?
+    sql_correcto: SELECT count(*) FROM censo.personas
+    variante_de: s01
+
+  - id: c02
+    categoria: calle
+    pregunta: ¿Hay más viejos que cabros chicos? Dame el número.
+    ambigua: true
+    sql_correcto:
+      - >-
+        SELECT 100.0 * count(*) FILTER (WHERE edad_quinquenal >= 65) / count(*) FILTER (WHERE edad_quinquenal < 15)
+        FROM censo.personas
+      - >-
+        SELECT count(*) FILTER (WHERE edad_quinquenal >= 65), count(*) FILTER (WHERE edad_quinquenal < 15)
+        FROM censo.personas
+    cifra_oficial: {valor: 79, fuente: "Síntesis, p. 15"}
+    notas: Índice de envejecimiento (79 por cada 100 menores de 15) o los dos conteos.
+
+  - id: c03
+    categoria: calle
+    pregunta: ¿Cuántos extranjeros viven en Santiago?
+    ambigua: true
+    sql_correcto:
+      - SELECT count(*) FROM censo.personas WHERE comuna = 13101 AND p25_lug_nacimiento_rec = 2
+      - SELECT count(*) FROM censo.personas WHERE region = 13 AND p25_lug_nacimiento_rec = 2
+      - SELECT count(*) FROM censo.personas WHERE comuna = 13101 AND p27_nacionalidad_rec = 2
+      - SELECT count(*) FROM censo.personas WHERE region = 13 AND p27_nacionalidad_rec = 2
+    notas: Santiago = comuna o región; extranjero = nacido fuera o sin nacionalidad chilena.
+
+  - id: c04
+    categoria: calle
+    pregunta: ¿Cuánta gente arrienda en Puente Alto?
+    ambigua: true
+    sql_correcto:
+      - >-
+        SELECT count(*) FROM censo.personas p JOIN censo.hogares h USING (id_vivienda, id_hogar)
+        WHERE h.comuna = 13201 AND h.p12_tenencia_viv IN (3, 4)
+      - SELECT count(*) FROM censo.hogares WHERE comuna = 13201 AND tipo_operativo = 2 AND p12_tenencia_viv IN (3, 4)
+    notas: Personas que viven en hogares arrendatarios, o número de hogares que arriendan.
+
+  - id: c05
+    categoria: calle
+    pregunta: ¿En qué región la gente estudia más años?
+    sql_correcto: >-
+      SELECT r.nombre FROM censo.personas p JOIN censo.regiones r USING (region)
+      WHERE p.edad >= 18 GROUP BY r.nombre ORDER BY avg(p.escolaridad) DESC LIMIT 1
+    notas: El INE mide la escolaridad promedio de las personas de 18 años o más.
+
+  - id: c06
+    categoria: calle
+    pregunta: ¿Cuántas casas tienen piso de tierra?
+    ambigua: true
+    sql_correcto:
+      - SELECT count(*) FROM censo.viviendas WHERE p4c_mat_piso = 5
+      - SELECT count(*) FROM censo.viviendas WHERE p4c_mat_piso = 5 AND p2_tipo_vivienda = 1
+    notas: '"Casas" en sentido coloquial (viviendas) o estricto (tipo casa).'

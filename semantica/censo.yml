@@ -1,0 +1,334 @@
+# Diccionario semántico del Censo 2024 (piloto)
+#
+# Artefacto de gobierno de datos y base de la capa semántica (WrenAI, Fase 2).
+# - Las variables (descripción, universo, códigos y etiquetas) están en la base:
+#   censo.variables y censo.catalogo, generadas desde el diccionario oficial del INE.
+# - Aquí se definen los CONCEPTOS y las MÉTRICAS, con su SQL y su fuente.
+# - Cada métrica con `cifra_oficial` se compara sola en ingest/censo/validar.py.
+#
+# Forma de una métrica: SELECT <expresion> FROM censo.<tabla> WHERE <filtro>
+# Así se puede agrupar por cualquier dimensión de la tabla (region, comuna, area, sexo…).
+# `sql` explícito solo cuando la métrica combina tablas.
+
+version: 1
+fuente_datos: >
+  Base de microdatos del Censo de Población y Vivienda 2024, INE (publicada el 4-dic-2025).
+  Diccionario: diccionario_variables_censo2024.xlsx.
+fuentes:
+  sintesis: Síntesis de resultados Censo 2024, INE (sintesis_resultados_censo2024.pdf)
+  diccionario: Diccionario de variables Censo 2024, INE
+  nota_n6: Nota técnica N6, Tratamiento de la no respuesta al ítem, INE (dic-2025)
+
+convenciones:
+  codigos_especiales:
+    "-99": No respuesta. Se excluye del denominador de los porcentajes ("con información").
+    "-66": Valor suprimido por anonimización (control de divulgación del INE).
+    "NULL": No aplica (la pregunta no corresponde a esa persona, hogar o vivienda).
+  variables_de_cantidad: >
+    En edad, escolaridad, cant_per, cant_hog, p11a_num_personas, p11c_num_hogar, número de hijos
+    (p46*, p47*) y p48_anio_nac_uh, los códigos -99 y -66 se cargaron como NULL; AVG y SUM los
+    excluyen solos. En las variables categóricas -99/-66 se conservan como código.
+  edad: >
+    `edad` viene truncada en 85 ("85 o más") y anonimizada (-66 → NULL) en 151.199 personas.
+    Para tramos de edad usar `edad_quinquenal` (0, 5, …, 85 = límite inferior del tramo), que no
+    tiene valores suprimidos.
+  porcentajes: >
+    Los porcentajes del INE se calculan sobre los casos con información (excluyen -99 y no aplica),
+    salvo que la métrica diga otra cosa.
+  territorio: >
+    region, provincia y comuna son códigos; los nombres están en censo.regiones, censo.provincias
+    y censo.comunas. Lugar de nacimiento, residencia anterior, nacionalidad y lugar de trabajo
+    (*_esp) usan censo.territorios_especificos.
+
+conceptos:
+  vivienda_particular:
+    definicion: Vivienda destinada al alojamiento de uno o más hogares (casa, departamento, pieza, mediagua, etc.).
+    sql: censo.viviendas.tipo_operativo = 2
+  vivienda_colectiva:
+    definicion: Vivienda de uso colectivo (hospitales, cárceles, residenciales, internados, etc.). Sus personas no forman hogares particulares.
+    sql: tipo_operativo = 3
+  operativo_calle:
+    definicion: Personas en situación de calle, censadas en un operativo especial. Cada una figura como una "vivienda" y un "hogar" en la base.
+    sql: tipo_operativo = 1
+  vivienda_censada:
+    definicion: Viviendas particulares y colectivas (excluye los registros del operativo calle).
+    sql: censo.viviendas.tipo_operativo IN (2, 3)
+  hogar:
+    definicion: >
+      Persona o grupo de personas que residen en una vivienda particular y comparten un presupuesto
+      de alimentación. Las cifras oficiales de hogares consideran solo viviendas particulares.
+    sql: censo.hogares.tipo_operativo = 2
+    advertencia: >
+      censo.hogares tiene 6.622.597 filas, pero los hogares censados son 6.596.527: la tabla incluye
+      un registro por vivienda colectiva (4.320) y por persona en situación de calle (21.750).
+  jefe_de_hogar:
+    definicion: Persona reconocida como jefa o jefe por los demás miembros del hogar.
+    sql: censo.personas.parentesco = 1
+  vivienda_ocupada_con_moradores_presentes:
+    definicion: Vivienda particular con personas presentes al momento del censo; universo de las preguntas de materialidad, servicios y hacinamiento.
+    sql: censo.viviendas.p3b_estado_ocupacion = 1
+  area:
+    definicion: Área urbana (1) o rural (2) según la clasificación censal del INE.
+    sql: area IN (1, 2)
+  inmigrante_internacional:
+    definicion: Persona nacida fuera de Chile.
+    sql: censo.personas.p25_lug_nacimiento_rec = 2
+  pueblo_originario:
+    definicion: Persona que es o se considera perteneciente a algún pueblo indígena u originario.
+    sql: censo.personas.p28_autoid_pueblo = 1
+  discapacidad:
+    definicion: >
+      Persona de 5 años o más que declara mucha dificultad o no poder realizar al menos una de las seis
+      actividades básicas del Washington Group (ver, oír, caminar, recordar, cuidado personal, comunicarse).
+    sql: censo.personas.discapacidad = 1
+  hacinamiento:
+    definicion: >
+      Medio: 2,5 a menos de 5 personas por dormitorio. Crítico: 5 o más personas por dormitorio, o
+      sin dormitorios. Definición del Minvu para el déficit habitacional (Síntesis, p. 72).
+    sql: censo.viviendas.indice_hacinamiento IN (2, 3)
+  poblacion_economicamente_activa:
+    definicion: Personas de 15 años o más ocupadas o desocupadas.
+    sql: censo.personas.sit_fuerza_trabajo IN (1, 2)
+
+dimensiones:
+  - {nombre: region, tablas: [personas, hogares, viviendas], etiqueta: "JOIN censo.regiones USING (region) → nombre"}
+  - {nombre: comuna, tablas: [personas, hogares, viviendas], etiqueta: "JOIN censo.comunas USING (comuna) → nombre"}
+  - {nombre: area, tablas: [personas, hogares, viviendas], etiqueta: "1 Urbano, 2 Rural"}
+  - {nombre: sexo, tablas: [personas], etiqueta: "1 Hombre, 2 Mujer"}
+  - {nombre: edad_quinquenal, tablas: [personas], etiqueta: "límite inferior del tramo: 0-4, 5-9, …, 85+"}
+
+metricas:
+  # ---------------- Población ----------------
+  - nombre: poblacion_total
+    etiqueta: Población total censada
+    definicion: Número de personas censadas (incluye viviendas colectivas y personas en situación de calle).
+    tabla: personas
+    expresion: count(*)
+    unidad: personas
+    sinonimos: [habitantes, población, personas censadas, cuánta gente vive]
+    cifra_oficial: {valor: 18480432, fuente: "Síntesis, p. 12"}
+    tolerancia: 0
+
+  - nombre: razon_hombre_mujer
+    etiqueta: Razón hombre-mujer
+    definicion: Hombres por cada 100 mujeres.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE sexo = 1) / nullif(count(*) FILTER (WHERE sexo = 2), 0), 1)
+    unidad: hombres por cada 100 mujeres
+    sinonimos: [índice de masculinidad, relación hombres mujeres]
+    cifra_oficial: {valor: 94.3, fuente: "Síntesis, p. 13"}
+    tolerancia: 0.05
+
+  - nombre: edad_promedio
+    etiqueta: Edad promedio
+    definicion: Promedio de años cumplidos de la población.
+    tabla: personas
+    expresion: round(avg(edad), 1)
+    unidad: años
+    sinonimos: [edad media, promedio de edad]
+    notas: >
+      Con los microdatos públicos da 38,0: la edad viene truncada en 85 años y 151.199 edades están
+      anonimizadas. El INE publica 38,1 calculado con la edad sin truncar.
+    cifra_oficial: {valor: 38.1, fuente: "Síntesis, p. 13"}
+    tolerancia: 0.15
+
+  - nombre: indice_envejecimiento
+    etiqueta: Índice de envejecimiento
+    definicion: Personas de 65 años o más por cada 100 personas menores de 15 años.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE edad_quinquenal >= 65) / nullif(count(*) FILTER (WHERE edad_quinquenal < 15), 0), 1)
+    unidad: personas de 65+ por cada 100 menores de 15
+    sinonimos: [envejecimiento, adultos mayores por cada 100 niños]
+    notas: Usa edad_quinquenal, que no tiene edades anonimizadas.
+    cifra_oficial: {valor: 79, fuente: "Síntesis, p. 15"}
+    tolerancia: 0.5
+
+  - nombre: porcentaje_inmigrantes
+    etiqueta: Población inmigrante internacional (%)
+    definicion: Porcentaje de personas nacidas fuera de Chile, sobre quienes declararon lugar de nacimiento.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE p25_lug_nacimiento_rec = 2) / nullif(count(*) FILTER (WHERE p25_lug_nacimiento_rec IN (1, 2)), 0), 1)
+    unidad: "%"
+    sinonimos: [extranjeros, migrantes, nacidos en el extranjero]
+    notas: El país de nacimiento está en p25_lug_nacimiento_esp (códigos en censo.territorios_especificos).
+    cifra_oficial: {valor: 8.8, fuente: "Síntesis, p. 20"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_pueblo_originario
+    etiqueta: Población perteneciente a pueblos originarios (%)
+    definicion: Porcentaje de personas que son o se consideran pertenecientes a un pueblo indígena u originario.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE p28_autoid_pueblo = 1) / nullif(count(*) FILTER (WHERE p28_autoid_pueblo IN (1, 2)), 0), 1)
+    unidad: "%"
+    sinonimos: [indígenas, pueblos indígenas, mapuche (ver p28_pueblo_pert)]
+    cifra_oficial: {valor: 11.5, fuente: "Síntesis, p. 50"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_afrodescendiente
+    etiqueta: Población afrodescendiente (%)
+    definicion: Porcentaje de personas que, por sus antepasados, tradiciones y cultura, son o se consideran afrodescendientes.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE p29_afrodescendencia_rec = 1) / nullif(count(*) FILTER (WHERE p29_afrodescendencia_rec IN (1, 2)), 0), 1)
+    unidad: "%"
+    cifra_oficial: {valor: 0.9, fuente: "Síntesis, p. 54"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_discapacidad
+    etiqueta: Población con discapacidad (%)
+    definicion: Porcentaje de personas de 5 años o más con discapacidad (Washington Group), sobre quienes respondieron.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE discapacidad = 1) / nullif(count(*) FILTER (WHERE discapacidad IN (1, 2)), 0), 1)
+    unidad: "%"
+    sinonimos: [personas con discapacidad, dificultades funcionales]
+    cifra_oficial: {valor: 11.1, fuente: "Síntesis, p. 56"}
+    tolerancia: 0.05
+
+  # ---------------- Educación y trabajo ----------------
+  - nombre: escolaridad_promedio
+    etiqueta: Años de escolaridad promedio (18 años o más)
+    definicion: Promedio de años de estudio aprobados de las personas de 18 años o más.
+    tabla: personas
+    filtro: edad >= 18
+    expresion: round(avg(escolaridad), 1)
+    unidad: años
+    sinonimos: [escolaridad, años de estudio, nivel educativo promedio]
+    notas: Excluye a quienes tienen la edad anonimizada (no se sabe si tienen 18 o más).
+    cifra_oficial: {valor: 12.1, fuente: "Síntesis, p. 38"}
+    tolerancia: 0.05
+
+  - nombre: tasa_alfabetizacion
+    etiqueta: Tasa de alfabetización (15 años o más)
+    definicion: Porcentaje de personas de 15 años o más que saben leer y escribir, sobre quienes respondieron.
+    tabla: personas
+    filtro: edad_quinquenal >= 15
+    expresion: round(100.0 * count(*) FILTER (WHERE p37_alfabet = 1) / nullif(count(*) FILTER (WHERE p37_alfabet IN (1, 2)), 0), 1)
+    unidad: "%"
+    sinonimos: [alfabetismo, saben leer y escribir]
+    cifra_oficial: {valor: 97.8, fuente: "Síntesis, p. 40"}
+    tolerancia: 0.05
+
+  - nombre: tasa_participacion_laboral
+    etiqueta: Tasa de participación laboral
+    definicion: Porcentaje de personas de 15 años o más que están ocupadas o desocupadas (fuerza de trabajo), sobre quienes tienen situación declarada.
+    tabla: personas
+    expresion: round(100.0 * count(*) FILTER (WHERE sit_fuerza_trabajo IN (1, 2)) / nullif(count(*) FILTER (WHERE sit_fuerza_trabajo IN (1, 2, 3)), 0), 1)
+    unidad: "%"
+    sinonimos: [participación en el mercado laboral, fuerza de trabajo]
+    notas: sit_fuerza_trabajo solo aplica a personas de 15 años o más (NULL para el resto).
+    cifra_oficial: {valor: 59.9, fuente: "Síntesis, p. 42"}
+    tolerancia: 0.05
+
+  # ---------------- Hogares ----------------
+  - nombre: total_hogares
+    etiqueta: Hogares censados
+    definicion: Número de hogares en viviendas particulares.
+    tabla: hogares
+    filtro: tipo_operativo = 2
+    expresion: count(*)
+    unidad: hogares
+    sinonimos: [familias, número de hogares]
+    notas: No contar todas las filas de censo.hogares (ver concepto hogar).
+    cifra_oficial: {valor: 6596527, fuente: "Síntesis, p. 67"}
+    tolerancia: 0
+
+  - nombre: promedio_personas_por_hogar
+    etiqueta: Tamaño medio del hogar
+    definicion: Personas en hogares particulares dividido por el número de hogares particulares.
+    sql: |
+      SELECT round(
+        (SELECT count(*) FROM censo.personas WHERE tipo_operativo = 2)::numeric
+        / (SELECT count(*) FROM censo.hogares WHERE tipo_operativo = 2), 1)
+    unidad: personas por hogar
+    sinonimos: [tamaño del hogar, personas por hogar]
+    cifra_oficial: {valor: 2.8, fuente: "Síntesis, p. 70"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_hogares_unipersonales
+    etiqueta: Hogares unipersonales (%)
+    definicion: Porcentaje de hogares formados por una sola persona.
+    tabla: hogares
+    filtro: tipo_operativo = 2
+    expresion: round(100.0 * count(*) FILTER (WHERE tipologia_hogar = 1) / nullif(count(*), 0), 1)
+    unidad: "%"
+    sinonimos: [personas que viven solas, hogares de una persona]
+    cifra_oficial: {valor: 21.8, fuente: "Síntesis, p. 70"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_jefatura_femenina
+    etiqueta: Hogares con jefatura femenina (%)
+    definicion: Porcentaje de hogares particulares cuya jefa de hogar es mujer.
+    tabla: personas
+    filtro: parentesco = 1 AND tipo_operativo = 2
+    expresion: round(100.0 * count(*) FILTER (WHERE sexo = 2) / nullif(count(*), 0), 1)
+    unidad: "%"
+    sinonimos: [jefas de hogar, hogares encabezados por mujeres]
+    notas: Sin cifra oficial en la Síntesis; validar con tabulados del INE cuando se agreguen.
+
+  - nombre: porcentaje_hogares_vivienda_propia
+    etiqueta: Hogares en vivienda propia (%)
+    definicion: Porcentaje de hogares cuya vivienda es propia pagada o propia pagándose, sobre quienes respondieron.
+    tabla: hogares
+    filtro: tipo_operativo = 2
+    expresion: round(100.0 * count(*) FILTER (WHERE p12_tenencia_viv IN (1, 2)) / nullif(count(*) FILTER (WHERE p12_tenencia_viv > 0), 0), 1)
+    unidad: "%"
+    sinonimos: [dueños de su vivienda, propietarios, tenencia propia]
+    cifra_oficial: {valor: 61.1, fuente: "Síntesis, p. 78"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_hogares_vivienda_arrendada
+    etiqueta: Hogares en vivienda arrendada (%)
+    definicion: Porcentaje de hogares que arriendan su vivienda (con o sin contrato), sobre quienes respondieron.
+    tabla: hogares
+    filtro: tipo_operativo = 2
+    expresion: round(100.0 * count(*) FILTER (WHERE p12_tenencia_viv IN (3, 4)) / nullif(count(*) FILTER (WHERE p12_tenencia_viv > 0), 0), 1)
+    unidad: "%"
+    sinonimos: [arrendatarios, arriendan]
+    cifra_oficial: {valor: 26.2, fuente: "Síntesis, p. 78"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_hogares_con_internet
+    etiqueta: Hogares con acceso a internet (%)
+    definicion: >
+      Porcentaje de hogares con internet fija, móvil o satelital, sobre los hogares que respondieron
+      al menos una de esas tres preguntas.
+    tabla: hogares
+    filtro: tipo_operativo = 2
+    expresion: >-
+      round(100.0 * count(*) FILTER (WHERE 1 IN (p15d_serv_internet_fija, p15e_serv_internet_movil, p15f_serv_internet_satelital))
+      / nullif(count(*) FILTER (WHERE p15d_serv_internet_fija > 0 OR p15e_serv_internet_movil > 0 OR p15f_serv_internet_satelital > 0), 0), 1)
+    unidad: "%"
+    sinonimos: [conectividad, acceso a internet]
+    cifra_oficial: {valor: 93.2, fuente: "Síntesis, p. 95"}
+    tolerancia: 0.05
+
+  - nombre: porcentaje_hogares_internet_fija
+    etiqueta: Hogares con internet fija (%)
+    definicion: Porcentaje de hogares con internet fija, sobre quienes respondieron esa pregunta.
+    tabla: hogares
+    filtro: tipo_operativo = 2
+    expresion: round(100.0 * count(*) FILTER (WHERE p15d_serv_internet_fija = 1) / nullif(count(*) FILTER (WHERE p15d_serv_internet_fija > 0), 0), 1)
+    unidad: "%"
+    cifra_oficial: {valor: 64.5, fuente: "Síntesis, p. 95"}
+    tolerancia: 0.05
+
+  # ---------------- Viviendas ----------------
+  - nombre: total_viviendas
+    etiqueta: Viviendas censadas
+    definicion: Viviendas particulares y colectivas (excluye los registros del operativo calle).
+    tabla: viviendas
+    filtro: tipo_operativo IN (2, 3)
+    expresion: count(*)
+    unidad: viviendas
+    notas: Cifra publicada en el portal censo2024.ine.gob.cl; 7.638.396 particulares + 4.320 colectivas.
+    cifra_oficial: {valor: 7642716, fuente: "Portal Censo 2024 (INE)"}
+    tolerancia: 0
+
+  - nombre: porcentaje_viviendas_hacinamiento
+    etiqueta: Viviendas con hacinamiento (%)
+    definicion: Porcentaje de viviendas particulares ocupadas con hacinamiento medio o crítico, sobre las que tienen información de dormitorios.
+    tabla: viviendas
+    expresion: round(100.0 * count(*) FILTER (WHERE indice_hacinamiento IN (2, 3)) / nullif(count(*) FILTER (WHERE indice_hacinamiento IN (1, 2, 3)), 0), 1)
+    unidad: "%"
+    sinonimos: [hacinamiento, viviendas hacinadas]
+    cifra_oficial: {valor: 5.7, fuente: "Síntesis, p. 72"}
+    tolerancia: 0.05

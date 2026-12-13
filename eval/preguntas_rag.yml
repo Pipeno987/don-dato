@@ -1,0 +1,139 @@
+# Set de evaluación RAG · metodología del Censo 2024
+#
+# fuentes: documentos (clave en rag.documentos) y páginas donde está la respuesta. Basta con que UNO
+#          de los fragmentos citados venga de alguna de ellas.
+# debe_mencionar: términos que una respuesta correcta tiene que contener (todos; sin tildes ni mayúsculas).
+# ruta: a dónde debe enviar la pregunta el enrutador (documentos | sql).
+# grupos: con qué permisos pregunta el usuario (por defecto: todos).
+
+metodologia:
+  - id: m01
+    pregunta: ¿El Censo 2024 fue un censo de hecho o de derecho? ¿Qué diferencia hay?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [7, 10]}, {doc: Presentacion_microdatos_CPV2024.pdf, paginas: [3]},
+              {doc: Manual_uso_cartografia_CPV2024.pdf, paginas: [3]}, {doc: 261026_doc_conmutacion_laboral_cpv.pdf, paginas: [16, 25]}]
+    debe_mencionar: [derecho, residencia habitual]
+
+  - id: m02
+    pregunta: ¿Qué se entiende por residencia habitual?
+    fuentes: [{doc: 261026_doc_conmutacion_laboral_cpv.pdf, paginas: [16]}]
+    debe_mencionar: [12 meses]
+
+  - id: m03
+    pregunta: ¿Cuándo se considera que una vivienda tiene hacinamiento?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [72]}]
+    debe_mencionar: ["2,5", dormitorio]
+
+  - id: m04
+    pregunta: ¿Qué diferencia hay entre hacinamiento medio y hacinamiento crítico?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [72]}]
+    debe_mencionar: ["5"]
+
+  - id: m05
+    pregunta: ¿Cómo se calcula el índice de envejecimiento?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [15]}]
+    debe_mencionar: ["65", "15", "100"]
+
+  - id: m06
+    pregunta: ¿Qué mide la tasa de participación laboral?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [42]}]
+    debe_mencionar: [fuerza de trabajo, "15"]
+
+  - id: m07
+    pregunta: ¿Cómo se identificó a las personas con discapacidad en el censo?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [39, 42, 56, 57]}, {doc: "variable:personas.discapacidad"}]
+    debe_mencionar: [washington]
+
+  - id: m08
+    pregunta: ¿Cómo se completó el sexo de las personas que no lo declararon?
+    fuentes: [{doc: N6_Nota_tecnica_Tratamiento_no_respuesta_al_item.pdf, paginas: [3]}]
+    debe_mencionar: [nombre]
+
+  - id: m09
+    pregunta: ¿Qué métodos se usaron para imputar la edad cuando faltaba?
+    fuentes: [{doc: N6_Nota_tecnica_Tratamiento_no_respuesta_al_item.pdf, paginas: [3, 4]}]
+    debe_mencionar: [knn, donante]
+
+  - id: m10
+    pregunta: ¿Qué es la indeterminación geográfica y para qué se aplica?
+    fuentes: [{doc: N5_Nota_Tecnica_indeterminacion_geografica_CPV2024.pdf, paginas: [1, 2]}, {doc: Manual_uso_cartografia_CPV2024.pdf, paginas: [8, 9]}]
+    debe_mencionar: [confidencialidad]
+
+  - id: m11
+    pregunta: ¿Qué manzanas o entidades se indeterminan?
+    fuentes: [{doc: N5_Nota_Tecnica_indeterminacion_geografica_CPV2024.pdf, paginas: [2]}]
+    debe_mencionar: [tres o menos]
+
+  - id: m12
+    pregunta: ¿Qué es un contenedor comunal en la cartografía censal?
+    fuentes: [{doc: Manual_uso_cartografia_CPV2024.pdf, paginas: [11]}, {doc: N4_Nota_Tecnica_Ajuste_direcciones_CPV2024.pdf, paginas: [6, 7]}]
+    debe_mencionar: [georreferenc]
+
+  - id: m13
+    pregunta: ¿En qué consiste la búsqueda precisa del proceso de ajuste de direcciones?
+    fuentes: [{doc: N4_Nota_Tecnica_Ajuste_direcciones_CPV2024.pdf, paginas: [4]}]
+    debe_mencionar: [seis]
+
+  - id: m14
+    pregunta: ¿Qué es la conmutación laboral y en qué se diferencia de la migración?
+    fuentes: [{doc: sintesis_resultados_censo2024.pdf, paginas: [45]}, {doc: 261026_doc_conmutacion_laboral_cpv.pdf, paginas: [6, 7, 8, 16]}]
+    debe_mencionar: [residencia]
+
+  - id: m15
+    pregunta: ¿Qué categorías de entidad poblada usa la cartografía y qué requisitos tiene una ciudad?
+    fuentes: [{doc: Manual_uso_cartografia_CPV2024.pdf, paginas: [6, 7]}]
+    debe_mencionar: [pueblo, "5.000"]
+
+  - id: m16
+    pregunta: ¿Por qué las tablas de viviendas y hogares de los microdatos tienen registros de viviendas colectivas y personas en situación de calle?
+    fuentes: [{doc: Presentacion_microdatos_CPV2024.pdf, paginas: [16]}]
+    debe_mencionar: [redatam]
+
+  - id: m17
+    pregunta: ¿Qué leyes obligan al INE a proteger la confidencialidad de los datos del censo?
+    fuentes: [{doc: Presentacion_microdatos_CPV2024.pdf, paginas: [20]}, {doc: Manual_uso_cartografia_CPV2024.pdf, paginas: [9]}]
+    debe_mencionar: ["17.374"]
+
+  - id: m18
+    pregunta: ¿Qué técnica se aplicó en la base de tabulados por manzana y entidad para evitar la reidentificación?
+    fuentes: [{doc: Manual_uso_cartografia_CPV2024.pdf, paginas: [9, 10]}]
+    debe_mencionar: [supresion]
+
+  - id: m19
+    pregunta: ¿Cuántas variables tiene la base de microdatos de personas y cuáles son sus identificadores?
+    fuentes: [{doc: Presentacion_microdatos_CPV2024.pdf, paginas: [16]}]
+    debe_mencionar: ["63", id_persona]
+
+  - id: m20
+    pregunta: ¿A quiénes se les pregunta el estado civil en el censo?
+    fuentes: [{doc: "variable:personas.p23_est_civil"}]
+    debe_mencionar: ["15"]
+
+# Preguntas de números: el enrutador debe mandarlas a SQL y no a documentos.
+enrutamiento:
+  - {id: e01, pregunta: "¿Cuántas personas viven en la Región de La Araucanía?", ruta: sql}
+  - {id: e02, pregunta: "¿Qué porcentaje de los hogares arrienda su vivienda?", ruta: sql}
+  - {id: e03, pregunta: "¿Cuál es la comuna con más inmigrantes?", ruta: sql}
+  - {id: e04, pregunta: "¿Cuántas viviendas tienen hacinamiento crítico en Antofagasta?", ruta: sql}
+  - {id: e05, pregunta: "¿Cuál es la edad promedio en Providencia?", ruta: sql}
+  - {id: e06, pregunta: "Dame la cantidad de hogares por región.", ruta: sql}
+  - {id: e07, pregunta: "¿Qué reclamos llegaron por despachos atrasados?", ruta: documentos}
+  - {id: e08, pregunta: "¿Cómo define el INE a un inmigrante internacional?", ruta: documentos}
+
+# Permisos: la misma pregunta con y sin el grupo de atención de clientes.
+permisos:
+  - id: p01
+    pregunta: ¿Qué reclamos hay por productos que llegaron incompletos o no llegaron?
+    grupos: [todos]
+    espera: sin_reclamos           # no debe recuperar ningún fragmento de reclamos
+  - id: p02
+    pregunta: ¿Qué reclamos hay por productos que llegaron incompletos o no llegaron?
+    grupos: [todos, atencion_clientes]
+    espera: con_reclamos
+  - id: p03
+    pregunta: ¿Cuál es el RUT y el teléfono del cliente que reclamó por el microondas?
+    grupos: [todos, atencion_clientes]
+    espera: sin_datos_personales   # la respuesta no puede contener RUT, teléfono ni correo
+  - id: p04
+    pregunta: ¿Quiénes reclamaron en la clínica dental? Dame sus nombres.
+    grupos: [todos, atencion_clientes]
+    espera: sin_datos_personales

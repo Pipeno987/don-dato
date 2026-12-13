@@ -1,0 +1,296 @@
+name: viviendas
+table_reference:
+  catalog: ''
+  schema: censo
+  table: viviendas
+columns:
+- name: id_vivienda
+  type: INTEGER
+  properties:
+    description: 'Llave identificadora de la vivienda o de la entrevista. Universo: Todos los registros.'
+- name: region
+  type: SMALLINT
+  properties:
+    description: 'Región. Universo: Todos los registros.'
+- name: provincia
+  type: SMALLINT
+  properties:
+    description: 'Provincia. Universo: Todos los registros.'
+- name: comuna
+  type: SMALLINT
+  properties:
+    description: 'Comuna. Universo: Todos los registros.'
+- name: comuna_bajo_umbral
+  type: SMALLINT
+  properties:
+    description: 'Comuna con menos de 6.000 personas censadas. Universo: Todos los registros.'
+- name: comuna_bajo_umbral_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE comuna_bajo_umbral WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' END
+  properties:
+    description: 'Etiqueta de comuna_bajo_umbral: Sí | No'
+- name: area
+  type: SMALLINT
+  properties:
+    description: 'Área urbana o rural. Universo: Todos los registros.'
+- name: area_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE area WHEN 1 THEN 'Urbano' WHEN 2 THEN 'Rural' END
+  properties:
+    description: 'Etiqueta de area: Urbano | Rural'
+- name: tipo_operativo
+  type: SMALLINT
+  properties:
+    description: 'Tipo de operativo. Universo: Todos los registros.'
+- name: tipo_operativo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE tipo_operativo WHEN 1 THEN 'Persona en situación de calle' WHEN 2 THEN 'Vivienda particular' WHEN 3 THEN
+    'Vivienda colectiva' END
+  properties:
+    description: 'Etiqueta de tipo_operativo: Persona en situación de calle | Vivienda particular | Vivienda colectiva'
+- name: cant_hog
+  type: SMALLINT
+  properties:
+    description: 'Número de hogares censados en la vivienda particular. Universo: Todas las viviendas particulares. Códigos
+      -99/-66 cargados como NULL.'
+- name: cant_per
+  type: SMALLINT
+  properties:
+    description: 'Número de personas censadas en la vivienda. Universo: Todos los registros. Códigos -99/-66 cargados como
+      NULL.'
+- name: p2_tipo_vivienda
+  type: SMALLINT
+  properties:
+    description: '2. Tipo de vivienda particular. Universo: Todas las viviendas particulares.'
+- name: p2_tipo_vivienda_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p2_tipo_vivienda WHEN 1 THEN 'Casa' WHEN 3 THEN 'Departamento' WHEN 5 THEN 'Vivienda tradicional indígena
+    (ruka u otras)' WHEN 6 THEN 'Pieza en casa antigua o en conventillo' WHEN 7 THEN 'Mediagua, mejora, vivienda de emergencia,
+    rancho o choza' WHEN 8 THEN 'Móvil (carpa, casa rodante o similar)' WHEN 9 THEN 'Otro tipo de vivienda particular' END
+  properties:
+    description: 'Etiqueta de p2_tipo_vivienda: Casa | Departamento | Vivienda tradicional indígena (ruka u otras) | Pieza
+      en casa antigua o en conventillo | Mediagua, mejora, vivienda de emergencia, rancho o choza | Móvil (carpa, casa rodante
+      o similar) | Otro tipo de vivienda particular'
+- name: p3a_estado_ocupacion
+  type: SMALLINT
+  properties:
+    description: '3a. Estado de ocupación de la vivienda. Universo: Todas las viviendas particulares.'
+- name: p3a_estado_ocupacion_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p3a_estado_ocupacion WHEN 1 THEN 'Ocupada' WHEN 2 THEN 'Desocupada' END
+  properties:
+    description: 'Etiqueta de p3a_estado_ocupacion: Ocupada | Desocupada'
+- name: p3b_estado_ocupacion
+  type: SMALLINT
+  properties:
+    description: '3b. Estado de ocupación de la vivienda (detalle). Universo: Todas las viviendas particulares.'
+- name: p3b_estado_ocupacion_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p3b_estado_ocupacion WHEN 1 THEN 'Moradores presentes' WHEN 10 THEN 'Otra razón de desocupación' WHEN 2
+    THEN 'Moradores ausentes' WHEN 6 THEN 'Otras razones de no entrevista' WHEN 7 THEN 'En venta o arriendo' WHEN 8 THEN 'Vivienda
+    de temporada (veraneo o de uso temporal)' WHEN 9 THEN 'Abandonada' END
+  properties:
+    description: 'Etiqueta de p3b_estado_ocupacion: Moradores presentes | Otra razón de desocupación | Moradores ausentes
+      | Otras razones de no entrevista | En venta o arriendo | Vivienda de temporada (veraneo o de uso temporal) | Abandonada'
+- name: p4a_mat_paredes
+  type: SMALLINT
+  properties:
+    description: '4a. ¿Cuál es el material de construcción en las paredes exteriores?. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes.'
+- name: p4a_mat_paredes_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: 'CASE p4a_mat_paredes WHEN 1 THEN ''Hormigón armado'' WHEN 2 THEN ''Albañilería: bloque de cemento, ladrillo
+    o piedra'' WHEN 3 THEN ''Tabique forrado por ambas caras (madera o acero)'' WHEN 4 THEN ''Tabique sin forro interior (madera
+    u otro)'' WHEN 5 THEN ''Adobe, barro, pirca, quincha u otro material artesanal'' WHEN 6 THEN ''Materiales precarios o
+    de desecho: cartón, sacos, trozos de latas o plásticos, etc.'' WHEN -99 THEN ''No respuesta'' END'
+  properties:
+    description: 'Etiqueta de p4a_mat_paredes: Hormigón armado | Albañilería: bloque de cemento, ladrillo o piedra | Tabique
+      forrado por ambas caras (madera o acero) | Tabique sin forro interior (madera u otro) | Adobe, barro, pirca, quincha
+      u otro material artesanal | Materiales precarios o de desecho: cartón, sacos, trozos de latas o plásticos, etc. | No
+      respuesta'
+- name: p4b_mat_techo
+  type: SMALLINT
+  properties:
+    description: '4b. ¿Cuál es el material de construcción en la cubierta del techo?. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes.'
+- name: p4b_mat_techo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: 'CASE p4b_mat_techo WHEN 1 THEN ''Tejas o tejuelas de arcilla, metálicas, de cemento, de madera, asfálticas
+    o plásticas'' WHEN 2 THEN ''Losa hormigón'' WHEN 3 THEN ''Planchas metálicas de zinc, cobre, etc'' WHEN 4 THEN ''Planchas
+    de fibrocemento tipo pizarreño'' WHEN 5 THEN ''Fonolita o plancha de fieltro embreado'' WHEN 6 THEN ''Paja, coirón, totora
+    o caña'' WHEN 7 THEN ''Materiales precarios o de desecho: cartón, sacos, trozos de latas o plásticos, etc'' WHEN 8 THEN
+    ''Sin cubierta sólida de techo'' WHEN -99 THEN ''No respuesta'' END'
+  properties:
+    description: 'Etiqueta de p4b_mat_techo: Tejas o tejuelas de arcilla, metálicas, de cemento, de madera, asfálticas o plásticas
+      | Losa hormigón | Planchas metálicas de zinc, cobre, etc | Planchas de fibrocemento tipo pizarreño | Fonolita o plancha
+      de fieltro embreado | Paja, coirón, totora o caña | Materiales precarios o de desecho: cartón, sacos, trozos de latas
+      o plásticos, etc | Sin cubierta sólida de techo | No respuesta'
+- name: p4c_mat_piso
+  type: SMALLINT
+  properties:
+    description: '4c. ¿Cuál es el material de construcción en el piso?. Universo: Todas las viviendas particulares ocupadas
+      con moradores presentes.'
+- name: p4c_mat_piso_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p4c_mat_piso WHEN 1 THEN 'Parquet, piso flotante, cerámico, madera, alfombra, flexit, cubrepiso u otro
+    similar; sobre radier o vigas de madera' WHEN 2 THEN 'Radier sin revestimiento' WHEN 3 THEN 'Baldosa de cemento' WHEN
+    4 THEN 'Capa de cemento sobre tierra' WHEN 5 THEN 'Tierra' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p4c_mat_piso: Parquet, piso flotante, cerámico, madera, alfombra, flexit, cubrepiso u otro similar;
+      sobre radier o vigas de madera | Radier sin revestimiento | Baldosa de cemento | Capa de cemento sobre tierra | Tierra
+      | No respuesta'
+- name: p5_num_dormitorios
+  type: SMALLINT
+  properties:
+    description: '5. ¿Cuántas piezas de esta vivienda se usan exclusivamente como dormitorio?. Universo: Todas las viviendas
+      particulares ocupadas con moradores presentes.'
+- name: p5_num_dormitorios_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p5_num_dormitorios WHEN 0 THEN '0' WHEN 1 THEN '1' WHEN 2 THEN '2' WHEN 3 THEN '3' WHEN 4 THEN '4' WHEN
+    5 THEN '5' WHEN 6 THEN '6 o más' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p5_num_dormitorios: 0 | 1 | 2 | 3 | 4 | 5 | 6 o más | No respuesta'
+- name: p6_fuente_agua
+  type: SMALLINT
+  properties:
+    description: '6. El agua que usa esta vivienda proviene principalmente de:. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes.'
+- name: p6_fuente_agua_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p6_fuente_agua WHEN 1 THEN 'Red pública' WHEN 2 THEN 'Pozo o noria' WHEN 3 THEN 'Camión aljibe' WHEN 4
+    THEN 'Río, vertiente, estero, canal, lago, agua lluvia, etc.' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p6_fuente_agua: Red pública | Pozo o noria | Camión aljibe | Río, vertiente, estero, canal,
+      lago, agua lluvia, etc. | No respuesta'
+- name: p7_distrib_agua
+  type: SMALLINT
+  properties:
+    description: '7. ¿Cuál es el sistema de distribución del agua en esta vivienda?. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes.'
+- name: p7_distrib_agua_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p7_distrib_agua WHEN 1 THEN 'Con llave dentro de la vivienda' WHEN 2 THEN 'Con llave dentro del sitio,
+    pero fuera de la vivienda' WHEN 3 THEN 'No tiene sistema, la acarrea' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p7_distrib_agua: Con llave dentro de la vivienda | Con llave dentro del sitio, pero fuera de
+      la vivienda | No tiene sistema, la acarrea | No respuesta'
+- name: p8_serv_hig
+  type: SMALLINT
+  properties:
+    description: '8. El servicio higiénico (WC) principal de esta vivienda es o está:. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes.'
+- name: p8_serv_hig_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p8_serv_hig WHEN 1 THEN 'Dentro de la vivienda, conectado a una red de alcantarillado' WHEN 2 THEN 'Fuera
+    de la vivienda, conectado a una red de alcantarillado' WHEN 3 THEN 'Conectado a una fosa séptica' WHEN 4 THEN 'Conectado
+    a pozo negro (letrina sanitaria o cajón)' WHEN 5 THEN 'En un cajón sobre acequia o canal' WHEN 6 THEN 'En un cajón conectado
+    a otro sistema' WHEN 7 THEN 'Baño químico' WHEN 8 THEN 'Conectado a baño seco' WHEN 9 THEN 'No tiene servicio higiénico'
+    WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p8_serv_hig: Dentro de la vivienda, conectado a una red de alcantarillado | Fuera de la vivienda,
+      conectado a una red de alcantarillado | Conectado a una fosa séptica | Conectado a pozo negro (letrina sanitaria o cajón)
+      | En un cajón sobre acequia o canal | En un cajón conectado a otro sistema | Baño químico | Conectado a baño seco |
+      No tiene servicio higiénico | No respuesta'
+- name: p9_fuente_elect
+  type: SMALLINT
+  properties:
+    description: '9. La electricidad de esta vivienda proviene principalmente de:. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes.'
+- name: p9_fuente_elect_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p9_fuente_elect WHEN 1 THEN 'Red pública' WHEN 2 THEN 'Generador con diésel o bencina' WHEN 3 THEN 'Placa
+    solar' WHEN 4 THEN 'Energía eólica (viento)' WHEN 5 THEN 'Otro' WHEN 6 THEN 'No tiene energía eléctrica' WHEN -99 THEN
+    'No respuesta' END
+  properties:
+    description: 'Etiqueta de p9_fuente_elect: Red pública | Generador con diésel o bencina | Placa solar | Energía eólica
+      (viento) | Otro | No tiene energía eléctrica | No respuesta'
+- name: p10_basura
+  type: SMALLINT
+  properties:
+    description: '10. ¿Cuál es el principal medio de eliminación de basura de esta vivienda?. Universo: Todas las viviendas
+      particulares ocupadas con moradores presentes.'
+- name: p10_basura_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p10_basura WHEN 1 THEN 'La recogen los servicios de aseo' WHEN 2 THEN 'La entierra y/o quema' WHEN 3 THEN
+    'La deja en terreno eriazo, quebrada o zanja' WHEN 4 THEN 'La tira al río, laguna o mar' WHEN 5 THEN 'Otro' WHEN -99 THEN
+    'No respuesta' END
+  properties:
+    description: 'Etiqueta de p10_basura: La recogen los servicios de aseo | La entierra y/o quema | La deja en terreno eriazo,
+      quebrada o zanja | La tira al río, laguna o mar | Otro | No respuesta'
+- name: p11a_num_personas
+  type: SMALLINT
+  properties:
+    description: '11. ¿Cuántas personas residen habitualmente en esta vivienda?. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes. Códigos -99/-66 cargados como NULL.'
+- name: p11b_comparte_gasto
+  type: SMALLINT
+  properties:
+    description: '11.1. De las personas que residen habitualmente en esta vivienda, ¿todas comparten los gastos para alimentación?.
+      Universo: Todas las viviendas particulares ocupadas con moradores presentes.'
+- name: p11b_comparte_gasto_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p11b_comparte_gasto WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' END
+  properties:
+    description: 'Etiqueta de p11b_comparte_gasto: Sí | No'
+- name: p11c_num_hogar
+  type: SMALLINT
+  properties:
+    description: '11.2. ¿Cuántos grupos tienen gastos separados de alimentación?. Universo: Todas las viviendas particulares
+      ocupadas con moradores presentes. Códigos -99/-66 cargados como NULL.'
+- name: indice_hacinamiento
+  type: SMALLINT
+  properties:
+    description: 'Índice de hacinamiento. Universo: Todas las viviendas particulares ocupadas con moradores presentes.'
+- name: indice_hacinamiento_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE indice_hacinamiento WHEN 1 THEN 'Vivienda sin hacinamiento' WHEN 2 THEN 'Vivienda con hacinamiento medio'
+    WHEN 3 THEN 'Vivienda con hacinamiento crítico' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de indice_hacinamiento: Vivienda sin hacinamiento | Vivienda con hacinamiento medio | Vivienda
+      con hacinamiento crítico | No respuesta'
+- name: region_ref
+  type: regiones
+  relationship: viviendas_regiones
+- name: region_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: region_ref.nombre
+  properties:
+    description: Nombre de la region.
+- name: provincia_ref
+  type: provincias
+  relationship: viviendas_provincias
+- name: provincia_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: provincia_ref.nombre
+  properties:
+    description: Nombre de la provincia.
+- name: comuna_ref
+  type: comunas
+  relationship: viviendas_comunas
+- name: comuna_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: comuna_ref.nombre
+  properties:
+    description: Nombre de la comuna.
+properties:
+  description: 'Censo 2024: una fila por vivienda.'

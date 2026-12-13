@@ -1,0 +1,13 @@
+name: regiones
+table_reference:
+  catalog: ''
+  schema: censo
+  table: regiones
+primary_key: region
+columns:
+- name: region
+  type: SMALLINT
+- name: nombre
+  type: VARCHAR
+properties:
+  description: Regiones de Chile (16).

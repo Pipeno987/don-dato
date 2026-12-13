@@ -1,0 +1,55 @@
+relationships:
+- name: personas_regiones
+  models:
+  - personas
+  - regiones
+  join_type: MANY_TO_ONE
+  condition: personas.region = regiones.region
+- name: personas_provincias
+  models:
+  - personas
+  - provincias
+  join_type: MANY_TO_ONE
+  condition: personas.provincia = provincias.provincia
+- name: personas_comunas
+  models:
+  - personas
+  - comunas
+  join_type: MANY_TO_ONE
+  condition: personas.comuna = comunas.comuna
+- name: hogares_regiones
+  models:
+  - hogares
+  - regiones
+  join_type: MANY_TO_ONE
+  condition: hogares.region = regiones.region
+- name: hogares_provincias
+  models:
+  - hogares
+  - provincias
+  join_type: MANY_TO_ONE
+  condition: hogares.provincia = provincias.provincia
+- name: hogares_comunas
+  models:
+  - hogares
+  - comunas
+  join_type: MANY_TO_ONE
+  condition: hogares.comuna = comunas.comuna
+- name: viviendas_regiones
+  models:
+  - viviendas
+  - regiones
+  join_type: MANY_TO_ONE
+  condition: viviendas.region = regiones.region
+- name: viviendas_provincias
+  models:
+  - viviendas
+  - provincias
+  join_type: MANY_TO_ONE
+  condition: viviendas.provincia = provincias.provincia
+- name: viviendas_comunas
+  models:
+  - viviendas
+  - comunas
+  join_type: MANY_TO_ONE
+  condition: viviendas.comuna = comunas.comuna

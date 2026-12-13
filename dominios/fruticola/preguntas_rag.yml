@@ -1,0 +1,138 @@
+# Set de evaluación de documentos · Frutícola Las Vertientes (ficticia)
+#
+# fuentes: prefijos del id de documento (dominios/fruticola/documentos.jsonl) donde está la respuesta.
+# debe_mencionar: términos que la respuesta correcta tiene que contener (sin tildes ni mayúsculas).
+# area: con qué área pregunta el usuario (por defecto gerencia, que ve todos los documentos).
+# Las respuestas de los manuales salen de MANUAL_FACTS (generar_documentos.py): son cifras exactas.
+
+preguntas:
+  - id: r01
+    area: campo
+    pregunta: ¿Se puede cosechar cereza después de una lluvia? ¿Cuánto hay que esperar?
+    fuentes: [manual_cosecha]
+    debe_mencionar: ["2", "horas", "5 mm"]
+
+  - id: r02
+    area: campo
+    pregunta: ¿En cuánto tiempo hay que entregar los baldes de cereza en el centro de acopio?
+    fuentes: [manual_cosecha]
+    debe_mencionar: ["30", "minutos"]
+
+  - id: r03
+    area: campo
+    pregunta: ¿En qué horario se cosecha cuando hace mucho calor?
+    fuentes: [manual_cosecha]
+    debe_mencionar: ["28", "13"]
+
+  - id: r04
+    area: campo
+    pregunta: ¿Con cuántos grados Brix mínimo se puede cosechar el kiwi?
+    fuentes: [manual_cosecha]
+    debe_mencionar: ["6,2"]
+
+  - id: r05
+    area: calidad
+    pregunta: ¿A qué temperatura y en cuánto tiempo hay que enfriar la cereza después de cosecharla?
+    fuentes: [manual_packing]
+    debe_mencionar: ["6 horas"]
+
+  - id: r06
+    area: calidad
+    pregunta: ¿Qué diámetro tiene una cereza calibre 2J?
+    fuentes: [manual_packing]
+    debe_mencionar: ["28", "30"]
+
+  - id: r07
+    area: calidad
+    pregunta: ¿Cuánta partidura se acepta en la cereza de exportación?
+    fuentes: [manual_packing]
+    debe_mencionar: ["2"]
+
+  - id: r08
+    area: calidad
+    pregunta: ¿Qué se hace con un lote que tiene mucha partidura?
+    fuentes: [manual_packing]
+    debe_mencionar: ["8", "reinspecc"]
+
+  - id: r09
+    area: comercial
+    pregunta: ¿Cuántos días antes del año nuevo chino debe zarpar el último barco con cereza?
+    fuentes: [protocolo_china]
+    debe_mencionar: ["25"]
+
+  - id: r10
+    area: comercial
+    pregunta: ¿Qué necesita un importador chino para que le aceptemos un reclamo?
+    fuentes: [protocolo_china]
+    debe_mencionar: ["48 horas", "termografo"]
+
+  - id: r11
+    area: comercial
+    pregunta: ¿A qué temperatura y con qué atmósfera viaja la cereza a China?
+    fuentes: [protocolo_china]
+    debe_mencionar: ["CO2"]
+
+  - id: r12
+    area: comercial
+    pregunta: ¿De qué se quejaron los importadores por la cereza de la temporada 2025-26?
+    fuentes: [reclamo-]
+
+  - id: r13
+    area: calidad
+    pregunta: ¿Qué problemas encontraron los informes de calidad en los lotes de cereza?
+    fuentes: [calidad-]
+
+  - id: r14
+    area: administracion
+    pregunta: ¿Qué dicen los contratos de temporada sobre cuándo termina el contrato?
+    fuentes: [contrato-]
+    debe_mencionar: [faena]
+
+  - id: r15
+    area: comercial
+    pregunta: ¿Qué se decidió en la reunión de cierre de la temporada 2024-25 sobre la cereza en China?
+    fuentes: [comercial-]
+
+# Permisos: qué tipos de documento recupera cada área (se filtran antes de la búsqueda).
+permisos:
+  - id: d01
+    area: campo
+    pregunta: reclamo de importador por cereza blanda y partidura
+    no_debe_ver: [reclamo, calidad, contrato, acta, correo]
+
+  - id: d02
+    area: comercial
+    pregunta: contrato de temporada del trabajador, remuneración a trato
+    no_debe_ver: [contrato]
+
+  - id: d03
+    area: administracion
+    pregunta: contrato de temporada del trabajador, remuneración a trato
+    debe_ver: [contrato]
+
+  - id: d04
+    area: calidad
+    pregunta: correo con el importador sobre precio firme
+    no_debe_ver: [acta, correo, contrato]
+
+  - id: d05
+    area: comercial
+    pregunta: reclamo de importador por cereza blanda y partidura
+    debe_ver: [reclamo]
+
+enrutamiento:
+  - id: e01
+    pregunta: "¿Cuántos kilos de cereza cosechamos en 2025-26?"
+    ruta: sql
+  - id: e02
+    pregunta: "¿Cuál fue el retorno por caja de la cereza en China?"
+    ruta: sql
+  - id: e03
+    pregunta: "¿Qué porcentaje de la cereza fue exportable con la lluvia de diciembre?"
+    ruta: sql
+  - id: e04
+    pregunta: "¿Cuántos reclamos de importadores tuvimos?"
+    ruta: documentos
+  - id: e05
+    pregunta: "¿Qué es la partidura y cuánta se acepta?"
+    ruta: documentos

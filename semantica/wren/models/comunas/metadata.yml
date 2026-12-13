@@ -1,0 +1,17 @@
+name: comunas
+table_reference:
+  catalog: ''
+  schema: censo
+  table: comunas
+primary_key: comuna
+columns:
+- name: comuna
+  type: SMALLINT
+- name: nombre
+  type: VARCHAR
+- name: region
+  type: SMALLINT
+- name: provincia
+  type: SMALLINT
+properties:
+  description: Comunas de Chile (346).

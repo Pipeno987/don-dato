@@ -1,0 +1,4 @@
+name: hogares_particulares
+statement: SELECT * FROM hogares WHERE tipo_operativo = 2
+properties:
+  description: 'Hogares oficiales del censo (6.596.527): solo viviendas particulares. Usar para contar o promediar hogares.'

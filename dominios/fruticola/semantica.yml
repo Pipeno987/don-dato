@@ -1,0 +1,289 @@
+# Capa semántica de Frutícola Las Vertientes (FICTICIA): convenciones, conceptos y métricas aprobadas.
+# El asistente la pone en el prompt junto al esquema. Cada métrica dice qué tablas usa: si el usuario no tiene
+# acceso a alguna, la métrica no se le muestra al modelo.
+# Las métricas se pueden agrupar por las columnas de sus tablas (temporada, especie, variedad, cuartel, mes…).
+
+version: 1
+
+convenciones:
+  temporada: >
+    Las temporadas van de julio a junio y se filtran con la columna temporada ('2023-24', '2024-25', '2025-26').
+    "Esta temporada" o "la última temporada" es 2025-26 (la más reciente con datos); "la temporada pasada" es
+    2024-25. Un mes calendario se filtra por fecha (p. ej. enero de 2025: fecha >= '2025-01-01' AND fecha < '2025-02-01').
+  especies: >
+    especie va en minúsculas y sin tilde: 'cereza', 'arandano', 'manzana', 'kiwi'. Las variedades van con
+    mayúscula inicial ('Lapins', 'Cripps Pink').
+  monedas: >
+    Las columnas terminadas en _usd están en dólares y las terminadas en _clp en pesos chilenos. Para pasar
+    dólares a pesos se usa el dólar observado (tipo_cambio) del día o del último día hábil anterior.
+  ventas: >
+    Exportación = ventas con modalidad 'consignacion' o 'firme' (tienen embarque, cajas y montos en dólares).
+    Mercado nacional = modalidad 'nacional' (fruta comercial, sin embarque, en pesos). Las ventas no están ligadas
+    a un cuartel: los ingresos se pueden ver por especie, variedad, calibre, cliente o embarque, no por cuartel.
+  cajas: >
+    Las cajas de cada especie pesan distinto (especies.caja_estandar_kg). Para sumar cajas de varias especies se
+    usan cajas equivalentes o, mejor, kilos.
+  hectareas: >
+    Para rendimientos o costos por hectárea, sumar primero por cuartel y después dividir por la suma de
+    cuarteles.hectareas: nunca sumar hectáreas repetidas por cada fila de cosecha o de costo.
+  especie_y_variedad: >
+    cosecha, recepciones, costos y controles_calidad NO tienen especie ni variedad: se obtienen uniendo con
+    cuarteles (JOIN fruticola.cuarteles c USING (cuartel)) y filtrando c.especie o c.variedad. ventas, embarques y
+    pagos_trato sí tienen especie.
+  personas: >
+    El RUT y el nombre de los trabajadores no se pueden consultar. Las personas se cuentan con
+    count(DISTINCT trabajador_id); una jornada es una fila de pagos_trato (un trabajador en un día).
+  mercados: >
+    clientes.mercado agrupa los destinos: 'China', 'Estados Unidos', 'Europa', 'Latinoamérica', 'Nacional'.
+    embarques.pais_destino tiene el país del puerto de llegada.
+
+conceptos:
+  fruta_exportable:
+    definicion: Fruta que en el packing califica para exportación.
+    sql: fruticola.procesos.categoria = 'exportacion'
+    tablas: [procesos]
+  fruta_comercial:
+    definicion: Fruta sana que no califica para exportación y se vende en el mercado nacional.
+    sql: fruticola.procesos.categoria = 'comercial'
+    tablas: [procesos]
+  desecho:
+    definicion: Fruta que no se vende.
+    sql: fruticola.procesos.categoria = 'desecho'
+    tablas: [procesos]
+  consignacion:
+    definicion: >
+      El importador vende la fruta en destino y liquida después; el precio por caja es el de venta en destino y
+      al retorno se le descuentan comisión, flete y gastos en destino.
+    sql: fruticola.ventas.modalidad = 'consignacion'
+    tablas: [ventas]
+  precio_firme:
+    definicion: Precio FOB fijado antes del embarque; el retorno FOB es igual a la venta.
+    sql: fruticola.ventas.modalidad = 'firme'
+    tablas: [ventas]
+  temporero:
+    definicion: Trabajador contratado por la temporada (cosecha), en una cuadrilla propia o de contratista.
+    sql: fruticola.trabajadores.tipo = 'temporero'
+    tablas: [trabajadores]
+  trabajador_extranjero:
+    definicion: Trabajador de nacionalidad distinta a la chilena.
+    sql: fruticola.trabajadores.nacionalidad <> 'Chilena'
+    tablas: [trabajadores]
+  cuadrilla_de_contratista:
+    definicion: Cuadrilla aportada por una empresa contratista.
+    sql: NOT fruticola.cuadrillas.propia
+    tablas: [cuadrillas]
+  envio_aereo:
+    definicion: Embarque por avión (guía aérea), usado para la cereza temprana.
+    sql: fruticola.embarques.via = 'aerea'
+    tablas: [embarques]
+
+metricas:
+  # ---------------- Campo y cosecha ----------------
+  - nombre: kilos_cosechados
+    etiqueta: Kilos cosechados
+    definicion: Suma de kilos de la cosecha diaria.
+    tablas: [cosecha, cuarteles]
+    sql: >
+      SELECT c.especie, h.temporada, sum(h.kilos) AS kilos
+      FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel) GROUP BY 1, 2
+    sinonimos: [producción, cosecha, toneladas cosechadas, volumen cosechado]
+
+  - nombre: rendimiento_kg_ha
+    etiqueta: Rendimiento (kg por hectárea)
+    definicion: Kilos cosechados divididos por las hectáreas de los cuarteles. Para toneladas por hectárea, dividir por 1000.
+    tablas: [cosecha, cuarteles]
+    sql: >
+      WITH k AS (SELECT cuartel, temporada, sum(kilos) AS kilos FROM fruticola.cosecha GROUP BY 1, 2)
+      SELECT c.especie, k.temporada, round(sum(k.kilos) / sum(c.hectareas)) AS kg_por_ha
+      FROM k JOIN fruticola.cuarteles c USING (cuartel) GROUP BY 1, 2
+    sinonimos: [kilos por hectárea, toneladas por hectárea, productividad del huerto]
+
+  - nombre: jornadas
+    etiqueta: Jornadas de cosecha
+    definicion: Un trabajador cosechando un día.
+    tablas: [pagos_trato]
+    sql: SELECT temporada, especie, count(*) AS jornadas FROM fruticola.pagos_trato GROUP BY 1, 2
+
+  - nombre: kilos_por_jornada
+    etiqueta: Productividad (kilos por jornada)
+    definicion: Kilos cosechados por trabajador por día.
+    tablas: [cosecha, cuarteles]
+    sql: >
+      SELECT c.especie, h.temporada, round(sum(h.kilos) / count(DISTINCT (h.trabajador_id, h.fecha)), 1) AS kilos_por_jornada
+      FROM fruticola.cosecha h JOIN fruticola.cuarteles c USING (cuartel) GROUP BY 1, 2
+
+  - nombre: trabajadores_en_cosecha
+    etiqueta: Personas que cosecharon
+    definicion: Trabajadores distintos con al menos una jornada de cosecha.
+    tablas: [cosecha, trabajadores]
+    sql: >
+      SELECT h.temporada, t.nacionalidad, count(DISTINCT h.trabajador_id) AS personas
+      FROM fruticola.cosecha h JOIN fruticola.trabajadores t USING (trabajador_id) GROUP BY 1, 2
+    sinonimos: [temporeros, cosecheros, dotación]
+
+  - nombre: pago_trato_total
+    etiqueta: Pago a trato (CLP)
+    definicion: Suma de lo pagado a trato por la cosecha.
+    tablas: [pagos_trato]
+    sql: SELECT temporada, especie, sum(monto_clp) AS pago_clp FROM fruticola.pagos_trato GROUP BY 1, 2
+    sinonimos: [remuneraciones de cosecha, pago a los temporeros, trato]
+
+  - nombre: pago_promedio_jornada
+    etiqueta: Pago a trato promedio por jornada (CLP)
+    definicion: Promedio de lo pagado a un trabajador por un día de cosecha.
+    tablas: [pagos_trato]
+    sql: SELECT temporada, especie, round(avg(monto_clp)) AS pago_promedio_clp FROM fruticola.pagos_trato GROUP BY 1, 2
+    sinonimos: [cuánto gana un temporero al día, sueldo diario]
+
+  # ---------------- Packing y calidad ----------------
+  - nombre: kilos_procesados
+    etiqueta: Kilos procesados en packing
+    definicion: Kilos de todas las categorías (exportación, comercial y desecho).
+    tablas: [procesos, recepciones, cuarteles]
+    sql: >
+      SELECT c.especie, r.temporada, sum(p.kilos) AS kilos
+      FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+      GROUP BY 1, 2
+
+  - nombre: porcentaje_exportable
+    etiqueta: Porcentaje exportable (%)
+    definicion: Kilos de exportación sobre kilos procesados.
+    tablas: [procesos, recepciones, cuarteles]
+    sql: >
+      SELECT c.variedad, r.temporada,
+             round(100.0 * sum(p.kilos) FILTER (WHERE p.categoria = 'exportacion') / sum(p.kilos), 1) AS pct_exportable
+      FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+      GROUP BY 1, 2
+    sinonimos: [exportabilidad, "% de exportación", embalaje]
+
+  - nombre: cajas_embaladas
+    etiqueta: Cajas de exportación embaladas
+    definicion: Cajas de exportación producidas en el packing, por calibre si se quiere.
+    tablas: [procesos, recepciones, cuarteles]
+    sql: >
+      SELECT c.especie, r.temporada, p.calibre, sum(p.cajas) AS cajas
+      FROM fruticola.procesos p JOIN fruticola.recepciones r USING (lote) JOIN fruticola.cuarteles c USING (cuartel)
+      WHERE p.categoria = 'exportacion' GROUP BY 1, 2, 3
+
+  - nombre: calidad_promedio
+    etiqueta: Calidad promedio en recepción
+    definicion: Promedios de firmeza, sólidos solubles (°Brix) y porcentajes de defectos de las muestras de cada lote.
+    tablas: [controles_calidad, recepciones, cuarteles]
+    sql: >
+      SELECT c.especie, r.temporada, round(avg(q.firmeza), 1) AS firmeza, round(avg(q.solidos_solubles), 1) AS brix,
+             round(avg(q.pct_partidura), 1) AS pct_partidura, round(avg(q.pct_defectos_total), 1) AS pct_defectos
+      FROM fruticola.controles_calidad q JOIN fruticola.recepciones r USING (lote)
+      JOIN fruticola.cuarteles c USING (cuartel) GROUP BY 1, 2
+
+  # ---------------- Comercial ----------------
+  - nombre: cajas_vendidas
+    etiqueta: Cajas exportadas
+    definicion: Cajas vendidas en exportación.
+    tablas: [ventas]
+    sql: SELECT especie, temporada, sum(cajas) AS cajas FROM fruticola.ventas WHERE modalidad <> 'nacional' GROUP BY 1, 2
+
+  - nombre: venta_bruta_usd
+    etiqueta: Venta bruta de exportación (USD)
+    definicion: Cajas por precio por caja. En consignación es la venta en destino; en firme, el precio FOB.
+    tablas: [ventas]
+    sql: SELECT especie, temporada, sum(monto_usd) AS venta_usd FROM fruticola.ventas WHERE modalidad <> 'nacional' GROUP BY 1, 2
+    sinonimos: [facturación de exportación, ventas en dólares]
+
+  - nombre: precio_promedio_caja_usd
+    etiqueta: Precio promedio por caja (USD)
+    definicion: Venta bruta dividida por cajas (mezcla precios en destino de consignación y FOB de firme).
+    tablas: [ventas]
+    sql: >
+      SELECT especie, temporada, round(sum(monto_usd) / sum(cajas), 2) AS precio_caja_usd
+      FROM fruticola.ventas WHERE modalidad <> 'nacional' GROUP BY 1, 2
+
+  - nombre: retorno_fob_usd
+    etiqueta: Retorno FOB (USD)
+    definicion: Lo que queda para la frutícola de la venta de exportación, después de comisión, flete y gastos en destino.
+    tablas: [ventas]
+    sql: SELECT especie, temporada, sum(retorno_fob_usd) AS retorno_usd FROM fruticola.ventas WHERE modalidad <> 'nacional' GROUP BY 1, 2
+    sinonimos: [retorno, retorno al productor, liquidación neta]
+
+  - nombre: retorno_fob_por_caja
+    etiqueta: Retorno FOB por caja (USD)
+    definicion: Retorno FOB dividido por cajas exportadas.
+    tablas: [ventas]
+    sql: >
+      SELECT especie, temporada, round(sum(retorno_fob_usd) / sum(cajas), 2) AS retorno_caja_usd
+      FROM fruticola.ventas WHERE modalidad <> 'nacional' GROUP BY 1, 2
+    sinonimos: [retorno por caja, retorno unitario]
+
+  - nombre: retorno_fob_por_kilo
+    etiqueta: Retorno FOB por kilo (USD)
+    definicion: Retorno FOB dividido por kilos exportados. Sirve para comparar especies o clientes.
+    tablas: [ventas]
+    sql: >
+      SELECT cliente, temporada, round(sum(retorno_fob_usd) / sum(kilos), 2) AS retorno_kilo_usd
+      FROM fruticola.ventas WHERE modalidad <> 'nacional' GROUP BY 1, 2
+
+  - nombre: retorno_clp
+    etiqueta: Retorno de exportación en pesos (CLP)
+    definicion: Retorno FOB de cada línea convertido con el dólar observado de la fecha de liquidación del embarque.
+    tablas: [ventas, liquidaciones, tipo_cambio]
+    sql: >
+      SELECT v.especie, v.temporada, round(sum(v.retorno_fob_usd * t.dolar_observado)) AS retorno_clp
+      FROM fruticola.ventas v JOIN fruticola.liquidaciones l USING (embarque)
+      JOIN LATERAL (SELECT dolar_observado FROM fruticola.tipo_cambio x WHERE x.fecha <= l.fecha_liquidacion
+                    ORDER BY x.fecha DESC LIMIT 1) t ON true
+      WHERE v.modalidad <> 'nacional' GROUP BY 1, 2
+
+  - nombre: venta_nacional_clp
+    etiqueta: Venta en el mercado nacional (CLP)
+    definicion: Venta de fruta comercial en Chile.
+    tablas: [ventas]
+    sql: SELECT especie, temporada, sum(monto_clp) AS venta_clp FROM fruticola.ventas WHERE modalidad = 'nacional' GROUP BY 1, 2
+
+  - nombre: gastos_de_exportacion
+    etiqueta: Comisión, flete y gastos en destino (USD)
+    definicion: Lo que se descuenta en las liquidaciones de los embarques en consignación.
+    tablas: [liquidaciones, embarques]
+    sql: >
+      SELECT e.especie, e.temporada, sum(l.comision_usd) AS comision_usd, sum(l.flete_usd) AS flete_usd,
+             sum(l.gastos_destino_usd) AS gastos_destino_usd
+      FROM fruticola.liquidaciones l JOIN fruticola.embarques e USING (embarque) GROUP BY 1, 2
+
+  - nombre: embarques
+    etiqueta: Embarques
+    definicion: Contenedores o guías aéreas despachados, con su tránsito promedio en días.
+    tablas: [embarques]
+    sql: >
+      SELECT especie, temporada, count(*) AS embarques, round(avg(fecha_arribo - fecha_zarpe), 1) AS dias_transito
+      FROM fruticola.embarques GROUP BY 1, 2
+    sinonimos: [contenedores, despachos]
+
+  # ---------------- Costos y margen ----------------
+  - nombre: costo_por_hectarea
+    etiqueta: Costo de campo por hectárea (CLP)
+    definicion: Costos de campo (incluida la cosecha) divididos por las hectáreas.
+    tablas: [costos, cuarteles]
+    sql: >
+      WITH co AS (SELECT cuartel, temporada, sum(monto_clp) AS costo FROM fruticola.costos GROUP BY 1, 2)
+      SELECT c.especie, co.temporada, round(sum(co.costo) / sum(c.hectareas)) AS costo_ha_clp
+      FROM co JOIN fruticola.cuarteles c USING (cuartel) GROUP BY 1, 2
+
+  - nombre: margen_por_hectarea
+    etiqueta: Margen por hectárea (CLP)
+    definicion: >
+      (Retorno de exportación en pesos + venta nacional − costos de campo) dividido por las hectáreas de la
+      especie o variedad. No descuenta packing ni gastos generales.
+    tablas: [ventas, liquidaciones, tipo_cambio, costos, cuarteles]
+    sql: >
+      WITH ingresos AS (
+        SELECT v.especie, v.temporada,
+               sum(coalesce(v.retorno_fob_usd * t.dolar_observado, 0) + coalesce(v.monto_clp, 0)) AS ingreso
+        FROM fruticola.ventas v LEFT JOIN fruticola.liquidaciones l USING (embarque)
+        LEFT JOIN LATERAL (SELECT dolar_observado FROM fruticola.tipo_cambio x WHERE x.fecha <= l.fecha_liquidacion
+                           ORDER BY x.fecha DESC LIMIT 1) t ON true
+        GROUP BY 1, 2),
+      costos AS (
+        SELECT c.especie, x.temporada, sum(x.monto_clp) AS costo
+        FROM fruticola.costos x JOIN fruticola.cuarteles c USING (cuartel) GROUP BY 1, 2),
+      ha AS (SELECT especie, sum(hectareas) AS ha FROM fruticola.cuarteles GROUP BY 1)
+      SELECT i.especie, i.temporada, round((i.ingreso - co.costo) / ha.ha) AS margen_ha_clp
+      FROM ingresos i JOIN costos co USING (especie, temporada) JOIN ha USING (especie)
+    sinonimos: [rentabilidad por hectárea, utilidad por hectárea]

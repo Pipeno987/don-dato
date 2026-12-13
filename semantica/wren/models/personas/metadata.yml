@@ -1,0 +1,705 @@
+name: personas
+table_reference:
+  catalog: ''
+  schema: censo
+  table: personas
+columns:
+- name: id_vivienda
+  type: INTEGER
+  properties:
+    description: 'Llave identificadora de la vivienda o de la entrevista. Universo: Todos los registros.'
+- name: id_hogar
+  type: SMALLINT
+  properties:
+    description: 'Llave identificadora de hogar. Universo: Todos los registros.'
+- name: id_persona
+  type: SMALLINT
+  properties:
+    description: 'Llave identificadora de persona. Universo: Todos los registros.'
+- name: region
+  type: SMALLINT
+  properties:
+    description: 'Región. Universo: Todos los registros.'
+- name: provincia
+  type: SMALLINT
+  properties:
+    description: 'Provincia. Universo: Todos los registros.'
+- name: comuna
+  type: SMALLINT
+  properties:
+    description: 'Comuna. Universo: Todos los registros.'
+- name: comuna_bajo_umbral
+  type: SMALLINT
+  properties:
+    description: 'Comuna con menos de 6.000 personas censadas. Universo: Todos los registros.'
+- name: comuna_bajo_umbral_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE comuna_bajo_umbral WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' END
+  properties:
+    description: 'Etiqueta de comuna_bajo_umbral: Sí | No'
+- name: area
+  type: SMALLINT
+  properties:
+    description: 'Área urbana o rural. Universo: Todos los registros.'
+- name: area_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE area WHEN 1 THEN 'Urbano' WHEN 2 THEN 'Rural' END
+  properties:
+    description: 'Etiqueta de area: Urbano | Rural'
+- name: tipo_operativo
+  type: SMALLINT
+  properties:
+    description: 'Tipo de operativo. Universo: Todos los registros.'
+- name: tipo_operativo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE tipo_operativo WHEN 1 THEN 'Persona en situación de calle' WHEN 2 THEN 'Vivienda particular' WHEN 3 THEN
+    'Vivienda colectiva' END
+  properties:
+    description: 'Etiqueta de tipo_operativo: Persona en situación de calle | Vivienda particular | Vivienda colectiva'
+- name: sexo
+  type: SMALLINT
+  properties:
+    description: '20. ¿Cuál es su sexo?. Universo: Todas las personas.'
+- name: sexo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE sexo WHEN 1 THEN 'Hombre' WHEN 2 THEN 'Mujer' END
+  properties:
+    description: 'Etiqueta de sexo: Hombre | Mujer'
+- name: edad
+  type: SMALLINT
+  properties:
+    description: '21. ¿Cuántos años cumplidos tiene?. Universo: Todas las personas. Códigos -99/-66 cargados como NULL.'
+- name: edad_quinquenal
+  type: SMALLINT
+  properties:
+    description: 'Edad en quinquenios. Universo: Todas las personas.'
+- name: edad_quinquenal_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE edad_quinquenal WHEN 0 THEN '0-4' WHEN 10 THEN '10-14' WHEN 15 THEN '15-19' WHEN 20 THEN '20-24' WHEN 25
+    THEN '25-29' WHEN 30 THEN '30-34' WHEN 35 THEN '35-39' WHEN 40 THEN '40-44' WHEN 45 THEN '45-49' WHEN 5 THEN '5-9' WHEN
+    50 THEN '50-54' WHEN 55 THEN '55-59' WHEN 60 THEN '60-64' WHEN 65 THEN '65-69' WHEN 70 THEN '70-74' WHEN 75 THEN '75-79'
+    WHEN 80 THEN '80-84' WHEN 85 THEN '85 o más' END
+  properties:
+    description: 'Etiqueta de edad_quinquenal: 0-4 | 10-14 | 15-19 | 20-24 | 25-29 | 30-34 | 35-39 | 40-44 | 45-49 | 5-9 |
+      50-54 | 55-59 | 60-64 | 65-69 | 70-74 | 75-79 | 80-84 | 85 o más'
+- name: parentesco
+  type: SMALLINT
+  properties:
+    description: '19. ¿Qué relación de parentesco tiene con la jefa o jefe de hogar?. Universo: Todas las personas.'
+- name: parentesco_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE parentesco WHEN 1 THEN 'Jefe/a de hogar' WHEN 10 THEN 'Suegro/a' WHEN 11 THEN 'Yerno/Nuera' WHEN 12 THEN
+    'Nieto/a' WHEN 13 THEN 'Abuelo/a' WHEN 14 THEN 'Otro Pariente' WHEN 15 THEN 'No Pariente' WHEN 16 THEN 'Servicio doméstico
+    puertas adentro' WHEN 17 THEN 'Persona en vivienda colectiva' WHEN 19 THEN 'Persona en operativo calle' WHEN 2 THEN 'Esposo/a
+    o cónyuge' WHEN 3 THEN 'Conviviente por unión civil' WHEN 4 THEN 'Conviviente de hecho o pareja' WHEN 5 THEN 'Hijo/a'
+    WHEN 6 THEN 'Hijo/a del cónyuge, conviviente o pareja' WHEN 7 THEN 'Hermano/a' WHEN 8 THEN 'Padre/Madre' WHEN 9 THEN 'Cuñado/a'
+    END
+  properties:
+    description: 'Etiqueta de parentesco: Jefe/a de hogar | Suegro/a | Yerno/Nuera | Nieto/a | Abuelo/a | Otro Pariente |
+      No Pariente | Servicio doméstico puertas adentro | Persona en vivienda colectiva | Persona en operativo calle | Esposo/a
+      o cónyuge | Conviviente por unión civil | Conviviente de hecho o pareja | Hijo/a | Hijo/a del cónyuge, conviviente o
+      pareja | Hermano/a | Padre/Madre | Cuñado/a'
+- name: p23_est_civil
+  type: SMALLINT
+  properties:
+    description: '23. ¿Cuál es su estado conyugal o civil actual?. Universo: Personas de 15 años o más.'
+- name: p23_est_civil_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p23_est_civil WHEN 1 THEN 'Casado/a' WHEN 2 THEN 'Conviviente o pareja sin acuerdo de unión civil' WHEN
+    3 THEN 'Conviviente civil (con acuerdo de unión civil)' WHEN 4 THEN 'Anulado/a' WHEN 5 THEN 'Separado/a' WHEN 6 THEN 'Divorciado/a'
+    WHEN 7 THEN 'Viudo/a' WHEN 8 THEN 'Soltero/a' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p23_est_civil: Casado/a | Conviviente o pareja sin acuerdo de unión civil | Conviviente civil
+      (con acuerdo de unión civil) | Anulado/a | Separado/a | Divorciado/a | Viudo/a | Soltero/a | No respuesta'
+- name: p24_lug_resid5
+  type: SMALLINT
+  properties:
+    description: '24. ¿En qué comuna o país vivía en abril de 2019?. Universo: Todas las personas.'
+- name: p24_lug_resid5_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p24_lug_resid5 WHEN 1 THEN 'Aún no nacía' WHEN 2 THEN 'En esta comuna' WHEN 3 THEN 'En otra comuna' WHEN
+    4 THEN 'En otro país' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p24_lug_resid5: Aún no nacía | En esta comuna | En otra comuna | En otro país | No respuesta'
+- name: p24_lug_resid5_esp
+  type: SMALLINT
+  properties:
+    description: 'Lugar específico de residencia hace 5 años. Universo: Personas de 5 años o más.'
+- name: p24_lug_resid5_esp_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p24_lug_resid5_esp WHEN -66 THEN 'Valor suprimido por anonimización' WHEN -99 THEN 'No respuesta en país
+    de residencia hace 5 años' END
+  properties:
+    description: 'Etiqueta de p24_lug_resid5_esp: Valor suprimido por anonimización | No respuesta en país de residencia hace
+      5 años'
+- name: p25_lug_nacimiento
+  type: SMALLINT
+  properties:
+    description: '25. Cuándo nació, ¿en qué comuna o país vivía su madre?. Universo: Todas las personas.'
+- name: p25_lug_nacimiento_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p25_lug_nacimiento WHEN 1 THEN 'En esta comuna' WHEN 2 THEN 'En otra comuna' WHEN 3 THEN 'En otro país'
+    WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p25_lug_nacimiento: En esta comuna | En otra comuna | En otro país | No respuesta'
+- name: p25_lug_nacimiento_rec
+  type: SMALLINT
+  properties:
+    description: 'Nació en Chile. Universo: Todas las personas.'
+- name: p25_lug_nacimiento_rec_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p25_lug_nacimiento_rec WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p25_lug_nacimiento_rec: Sí | No | No respuesta'
+- name: p25_lug_nacimiento_esp
+  type: SMALLINT
+  properties:
+    description: 'Lugar específico de nacimiento. Universo: Todas las personas.'
+- name: p25_lug_nacimiento_esp_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p25_lug_nacimiento_esp WHEN -66 THEN 'Valor suprimido por anonimización' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p25_lug_nacimiento_esp: Valor suprimido por anonimización | No respuesta'
+- name: p26_llegada_periodo
+  type: SMALLINT
+  properties:
+    description: '26. ¿En qué año llegó a vivir a Chile?. Universo: Personas que nacieron en otro país.'
+- name: p26_llegada_periodo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p26_llegada_periodo WHEN 1 THEN 'Entre 2023 y 2024' WHEN 2 THEN 'Entre 2020 y 2022' WHEN 3 THEN 'Entre
+    2017 y 2019' WHEN 4 THEN 'Entre 2014 y 2016' WHEN 5 THEN 'Entre 2010 y 2013' WHEN 6 THEN 'Entre 2000 y 2009' WHEN 7 THEN
+    'Entre 1990 y 1999' WHEN 8 THEN 'Antes de 1990' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p26_llegada_periodo: Entre 2023 y 2024 | Entre 2020 y 2022 | Entre 2017 y 2019 | Entre 2014
+      y 2016 | Entre 2010 y 2013 | Entre 2000 y 2009 | Entre 1990 y 1999 | Antes de 1990 | No respuesta'
+- name: p27_nacionalidad
+  type: SMALLINT
+  properties:
+    description: '27. ¿Cuál es su nacionalidad?. Universo: Todas las personas.'
+- name: p27_nacionalidad_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p27_nacionalidad WHEN 1 THEN 'Chilena (exclusivamente)' WHEN 2 THEN 'Chilena y otra (doble nacionalidad)'
+    WHEN 3 THEN 'Otra nacionalidad' WHEN -66 THEN 'Valor suprimido por anonimización' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p27_nacionalidad: Chilena (exclusivamente) | Chilena y otra (doble nacionalidad) | Otra nacionalidad
+      | Valor suprimido por anonimización | No respuesta'
+- name: p27_nacionalidad_esp
+  type: SMALLINT
+  properties:
+    description: 'País de nacionalidad. Universo: Todas las personas.'
+- name: p27_nacionalidad_esp_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p27_nacionalidad_esp WHEN -66 THEN 'Valor suprimido por anonimización' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p27_nacionalidad_esp: Valor suprimido por anonimización | No respuesta'
+- name: p27_nacionalidad_rec
+  type: SMALLINT
+  properties:
+    description: 'Nacionalidad chilena. Universo: Todas las personas.'
+- name: p27_nacionalidad_rec_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p27_nacionalidad_rec WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p27_nacionalidad_rec: Sí | No | No respuesta'
+- name: p28_autoid_pueblo
+  type: SMALLINT
+  properties:
+    description: '28. ¿Es o se considera perteneciente a algún pueblo indígena u originario?. Universo: Todas las personas.'
+- name: p28_autoid_pueblo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p28_autoid_pueblo WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p28_autoid_pueblo: Sí | No | No respuesta'
+- name: p28_pueblo_pert
+  type: SMALLINT
+  properties:
+    description: '28. ¿A cuál?. Universo: Todas las personas que son o se consideran de algún pueblo indígena u originario.'
+- name: p28_pueblo_pert_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p28_pueblo_pert WHEN 1 THEN 'Mapuche' WHEN 10 THEN 'Chango' WHEN 11 THEN 'Selk’nam' WHEN 12 THEN 'Otro'
+    WHEN 2 THEN 'Aymara' WHEN 3 THEN 'Rapa Nui' WHEN 4 THEN 'Atacameño o Lickanantay' WHEN 5 THEN 'Quechua' WHEN 6 THEN 'Colla'
+    WHEN -66 THEN 'Valor suprimido por anonimización' WHEN 7 THEN 'Diaguita' WHEN 8 THEN 'Kawésqar' WHEN 9 THEN 'Yagán' WHEN
+    -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p28_pueblo_pert: Mapuche | Chango | Selk’nam | Otro | Aymara | Rapa Nui | Atacameño o Lickanantay
+      | Quechua | Colla | Valor suprimido por anonimización | Diaguita | Kawésqar | Yagán | No respuesta'
+- name: p29_afrodescendencia_rec
+  type: SMALLINT
+  properties:
+    description: 'Afrodescendencia. Universo: Todas las personas.'
+- name: p29_afrodescendencia_rec_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p29_afrodescendencia_rec WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p29_afrodescendencia_rec: Sí | No | No respuesta'
+- name: p29_afrodescendencia
+  type: SMALLINT
+  properties:
+    description: '29. De acuerdo con sus antepasados, tradiciones y cultura, es o se considera:. Universo: Todas las personas.'
+- name: p29_afrodescendencia_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p29_afrodescendencia WHEN 1 THEN 'Afrodescendiente' WHEN 2 THEN 'Afrochileno/a' WHEN 3 THEN 'Negro/a' WHEN
+    4 THEN 'Del Pueblo Tribal Afrodescendiente Chileno' WHEN 5 THEN 'Moreno/a de Azapa' WHEN 6 THEN 'Negro/a de la Chimba'
+    WHEN -66 THEN 'Valor suprimido por anonimización' WHEN 7 THEN 'Ninguna de las anteriores' WHEN -99 THEN 'No respuesta'
+    END
+  properties:
+    description: 'Etiqueta de p29_afrodescendencia: Afrodescendiente | Afrochileno/a | Negro/a | Del Pueblo Tribal Afrodescendiente
+      Chileno | Moreno/a de Azapa | Negro/a de la Chimba | Valor suprimido por anonimización | Ninguna de las anteriores |
+      No respuesta'
+- name: p30_lengua_indigena
+  type: SMALLINT
+  properties:
+    description: '30. ¿Habla o entiende una de las siguientes lenguas indígenas u originarias?. Universo: Personas de 5 años
+      o más.'
+- name: p30_lengua_indigena_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p30_lengua_indigena WHEN 1 THEN 'Mapuzugún (lengua mapuche)' WHEN 2 THEN 'Aymara' WHEN 3 THEN 'Quechua'
+    WHEN 4 THEN 'Rapa Nui' WHEN 5 THEN 'Ckunza' WHEN 6 THEN 'Kawésqar' WHEN -66 THEN 'Valor suprimido por anonimización' WHEN
+    7 THEN 'Yagán' WHEN 8 THEN 'Otra lengua indígena de Chile' WHEN 9 THEN 'No habla ni entiende ninguna lengua indígena de
+    Chile' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p30_lengua_indigena: Mapuzugún (lengua mapuche) | Aymara | Quechua | Rapa Nui | Ckunza | Kawésqar
+      | Valor suprimido por anonimización | Yagán | Otra lengua indígena de Chile | No habla ni entiende ninguna lengua indígena
+      de Chile | No respuesta'
+- name: p30_lengua_indigena_rec
+  type: SMALLINT
+  properties:
+    description: 'Habla o entiende alguna lengua originaria. Universo: Personas de 5 años o más.'
+- name: p30_lengua_indigena_rec_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p30_lengua_indigena_rec WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p30_lengua_indigena_rec: Sí | No | No respuesta'
+- name: p31_religion
+  type: SMALLINT
+  properties:
+    description: '31. ¿Cuál es su religión o credo?. Universo: Personas de 15 años o más.'
+- name: p31_religion_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p31_religion WHEN 1 THEN 'Católica' WHEN 10 THEN 'Testigo de Jehová' WHEN 12 THEN 'Ninguna' WHEN 2 THEN
+    'Evangélica o Protestante' WHEN 5 THEN 'Iglesia de Jesucristo de los Santos de los Últimos Días' WHEN -66 THEN 'Valor
+    suprimido por anonimización' WHEN -99 THEN 'No respuesta' WHEN 999 THEN 'Otra religión o credo' END
+  properties:
+    description: 'Etiqueta de p31_religion: Católica | Testigo de Jehová | Ninguna | Evangélica o Protestante | Iglesia de
+      Jesucristo de los Santos de los Últimos Días | Valor suprimido por anonimización | No respuesta | Otra religión o credo'
+- name: p31_religion_rec
+  type: SMALLINT
+  properties:
+    description: 'Tiene religión o credo. Universo: Personas de 15 años o más.'
+- name: p31_religion_rec_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p31_religion_rec WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p31_religion_rec: Sí | No | No respuesta'
+- name: p32a_dificultad_ver
+  type: SMALLINT
+  properties:
+    description: '32. ¿Tiene dificultad para ver, aun usando anteojos o lentes?. Universo: Personas de 5 años o más.'
+- name: p32a_dificultad_ver_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p32a_dificultad_ver WHEN 1 THEN 'No, sin dificultad' WHEN 2 THEN 'Sí, algo de dificultad' WHEN 3 THEN 'Sí,
+    mucha dificultad' WHEN 4 THEN 'No puede hacerlo' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p32a_dificultad_ver: No, sin dificultad | Sí, algo de dificultad | Sí, mucha dificultad | No
+      puede hacerlo | No respuesta'
+- name: p32b_dificultad_oir
+  type: SMALLINT
+  properties:
+    description: '32. ¿Tiene dificultad para oír, aun usando un dispositivo auditivo. Universo: Personas de 5 años o más.'
+- name: p32b_dificultad_oir_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p32b_dificultad_oir WHEN 1 THEN 'No, sin dificultad' WHEN 2 THEN 'Sí, algo de dificultad' WHEN 3 THEN 'Sí,
+    mucha dificultad' WHEN 4 THEN 'No puede hacerlo' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p32b_dificultad_oir: No, sin dificultad | Sí, algo de dificultad | Sí, mucha dificultad | No
+      puede hacerlo | No respuesta'
+- name: p32c_dificultad_mover
+  type: SMALLINT
+  properties:
+    description: '32. ¿Tiene dificultad para caminar o subir escaleras?. Universo: Personas de 5 años o más.'
+- name: p32c_dificultad_mover_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p32c_dificultad_mover WHEN 1 THEN 'No, sin dificultad' WHEN 2 THEN 'Sí, algo de dificultad' WHEN 3 THEN
+    'Sí, mucha dificultad' WHEN 4 THEN 'No puede hacerlo' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p32c_dificultad_mover: No, sin dificultad | Sí, algo de dificultad | Sí, mucha dificultad |
+      No puede hacerlo | No respuesta'
+- name: p32d_dificultad_cogni
+  type: SMALLINT
+  properties:
+    description: '32. ¿Tiene dificultad para recordar o concentrarse?. Universo: Personas de 5 años o más.'
+- name: p32d_dificultad_cogni_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p32d_dificultad_cogni WHEN 1 THEN 'No, sin dificultad' WHEN 2 THEN 'Sí, algo de dificultad' WHEN 3 THEN
+    'Sí, mucha dificultad' WHEN 4 THEN 'No puede hacerlo' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p32d_dificultad_cogni: No, sin dificultad | Sí, algo de dificultad | Sí, mucha dificultad |
+      No puede hacerlo | No respuesta'
+- name: p32e_dificultad_cuidado
+  type: SMALLINT
+  properties:
+    description: '32. ¿Tiene dificultad para realizar tareas de cuidado personal, como bañarse o vestirse?. Universo: Personas
+      de 5 años o más.'
+- name: p32e_dificultad_cuidado_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p32e_dificultad_cuidado WHEN 1 THEN 'No, sin dificultad' WHEN 2 THEN 'Sí, algo de dificultad' WHEN 3 THEN
+    'Sí, mucha dificultad' WHEN 4 THEN 'No puede hacerlo' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p32e_dificultad_cuidado: No, sin dificultad | Sí, algo de dificultad | Sí, mucha dificultad
+      | No puede hacerlo | No respuesta'
+- name: p32f_dificultad_comunic
+  type: SMALLINT
+  properties:
+    description: '32. ¿Tiene dificultad para hablar o comunicarse usando su idioma habitual, por ejemplo, entender o ser entendido
+      por otras personas?. Universo: Personas de 5 años o más.'
+- name: p32f_dificultad_comunic_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p32f_dificultad_comunic WHEN 1 THEN 'No, sin dificultad' WHEN 2 THEN 'Sí, algo de dificultad' WHEN 3 THEN
+    'Sí, mucha dificultad' WHEN 4 THEN 'No puede hacerlo' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p32f_dificultad_comunic: No, sin dificultad | Sí, algo de dificultad | Sí, mucha dificultad
+      | No puede hacerlo | No respuesta'
+- name: discapacidad
+  type: SMALLINT
+  properties:
+    description: 'Discapacidad. Universo: Personas de 5 años o más.'
+- name: discapacidad_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE discapacidad WHEN 1 THEN 'Con discapacidad' WHEN 2 THEN 'Sin discapacidad' WHEN -99 THEN 'No respuesta'
+    END
+  properties:
+    description: 'Etiqueta de discapacidad: Con discapacidad | Sin discapacidad | No respuesta'
+- name: p33_edu_asiste
+  type: SMALLINT
+  properties:
+    description: '33. ¿Asiste actualmente a la educación formal? Incluye educación parvularia, especial, básica, media y superior.
+      Universo: Todas las personas.'
+- name: p33_edu_asiste_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p33_edu_asiste WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p33_edu_asiste: Sí | No | No respuesta'
+- name: asistencia_parv
+  type: SMALLINT
+  properties:
+    description: 'Asistencia a nivel de educación parvularia o preescolar. Universo: Personas de 0 a 5 años.'
+- name: asistencia_parv_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE asistencia_parv WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -66 THEN 'Valor suprimido por anonimización' WHEN
+    -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de asistencia_parv: Sí | No | Valor suprimido por anonimización | No respuesta'
+- name: asistencia_basica
+  type: SMALLINT
+  properties:
+    description: 'Asistencia a nivel de educación básica. Universo: Personas de 6 a 13 años.'
+- name: asistencia_basica_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE asistencia_basica WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -66 THEN 'Valor suprimido por anonimización' WHEN
+    -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de asistencia_basica: Sí | No | Valor suprimido por anonimización | No respuesta'
+- name: asistencia_media
+  type: SMALLINT
+  properties:
+    description: 'Asistencia a nivel de educación media. Universo: Personas de 14 a 17 años.'
+- name: asistencia_media_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE asistencia_media WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -66 THEN 'Valor suprimido por anonimización' WHEN
+    -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de asistencia_media: Sí | No | Valor suprimido por anonimización | No respuesta'
+- name: asistencia_superior
+  type: SMALLINT
+  properties:
+    description: 'Asistencia a nivel de educación superior. Universo: Personas de 18 a 24 años.'
+- name: asistencia_superior_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE asistencia_superior WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -66 THEN 'Valor suprimido por anonimización'
+    WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de asistencia_superior: Sí | No | Valor suprimido por anonimización | No respuesta'
+- name: p37_alfabet
+  type: SMALLINT
+  properties:
+    description: '37. ¿Sabe leer y escribir?. Universo: Personas de 5 años o más.'
+- name: p37_alfabet_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p37_alfabet WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p37_alfabet: Sí | No | No respuesta'
+- name: escolaridad
+  type: SMALLINT
+  properties:
+    description: 'Años de escolaridad. Universo: Todas las personas. Códigos -99/-66 cargados como NULL.'
+- name: cine11
+  type: SMALLINT
+  properties:
+    description: 'Logro educativo de acuerdo con la Clasificación Internacional Normalizada de la Educación. Universo: Todas
+      las personas.'
+- name: cine11_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: 'CASE cine11 WHEN 1 THEN ''01: Nunca cursó un programa educativo'' WHEN 10 THEN ''56: Nivel de maestría, especialización
+    o equivalente, con orientación no especificada'' WHEN 11 THEN ''64: Nivel de doctorado o equivalente, con orientación
+    académica'' WHEN 12 THEN ''98: Educación especial o diferencial'' WHEN 2 THEN ''02: Educación de la primera infancia (incluye
+    la forma parcial)'' WHEN 3 THEN ''03: Primaria en forma parcial (sin conclusión del nivel)'' WHEN 4 THEN ''10: Educación
+    primaria (nivel 1)'' WHEN 5 THEN ''14: Educación primaria (nivel 2), con orientación general'' WHEN 6 THEN ''24: Educación
+    secundaria, con orientación general'' WHEN 7 THEN ''25: Educación secundaria, con orientación vocacional'' WHEN 8 THEN
+    ''35: Educación terciaria de ciclo corto, con orientación vocacional'' WHEN 9 THEN ''46: Grado de educación terciaria
+    o nivel equivalente, con orientación no especificada'' WHEN -99 THEN ''No respuesta'' END'
+  properties:
+    description: 'Etiqueta de cine11: 01: Nunca cursó un programa educativo | 56: Nivel de maestría, especialización o equivalente,
+      con orientación no especificada | 64: Nivel de doctorado o equivalente, con orientación académica | 98: Educación especial
+      o diferencial | 02: Educación de la primera infancia (incluye la forma parcial) | 03: Primaria en forma parcial (sin
+      conclusión del nivel) | 10: Educación primaria (nivel 1) | 14: Educación primaria (nivel 2), con orientación general
+      | 24: Educación secundaria, con orientación general | 25: Educación secundaria, con orientación vocacional | 35: Educación
+      terciaria de ciclo corto, con orientación vocacional | 46: Grado de educación terciaria o nivel equivalente, con orientación
+      no especificada | No respuesta'
+- name: sit_fuerza_trabajo
+  type: SMALLINT
+  properties:
+    description: 'Situación en la fuerza de trabajo. Universo: Personas de 15 años o más.'
+- name: sit_fuerza_trabajo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE sit_fuerza_trabajo WHEN 1 THEN 'Ocupado' WHEN 2 THEN 'Desocupado' WHEN 3 THEN 'Fuera de la fuerza de trabajo'
+    WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de sit_fuerza_trabajo: Ocupado | Desocupado | Fuera de la fuerza de trabajo | No respuesta'
+- name: p40_cise_rec
+  type: SMALLINT
+  properties:
+    description: '40. ¿Trabajó cómo…?. Universo: Personas ocupadas.'
+- name: p40_cise_rec_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p40_cise_rec WHEN 1 THEN 'Independiente' WHEN 2 THEN 'Dependiente' WHEN 3 THEN 'Trabajador/a familiar o
+    personal no remunerado en un negocio de un integrante de su familia' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p40_cise_rec: Independiente | Dependiente | Trabajador/a familiar o personal no remunerado en
+      un negocio de un integrante de su familia | No respuesta'
+- name: depend_econ_deficit_hab
+  type: SMALLINT
+  properties:
+    description: 'Dependencia económica. Universo: Todas las personas.'
+- name: depend_econ_deficit_hab_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE depend_econ_deficit_hab WHEN 1 THEN 'Económicamente independiente' WHEN 2 THEN 'Económicamente dependiente'
+    WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de depend_econ_deficit_hab: Económicamente independiente | Económicamente dependiente | No respuesta'
+- name: cod_ciuo
+  type: SMALLINT
+  properties:
+    description: 'CIUO-08.CL a 1 dígito. Universo: Personas ocupadas.'
+- name: cod_ciuo_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE cod_ciuo WHEN 0 THEN 'Ocupaciones de las fuerza armadas' WHEN 1 THEN 'Directores, gerentes y administradores'
+    WHEN 2 THEN 'Profesionales, científicos e intelectuales' WHEN 3 THEN 'Técnicos y profesionales de nivel medio' WHEN 4
+    THEN 'Personal de apoyo administrativo' WHEN 5 THEN 'Trabajadores de los servicios y vendedores de comercios y mercados'
+    WHEN 6 THEN 'Agricultores y trabajadores calificados agropecuarios, forestales y pesqueros' WHEN 7 THEN 'Artesanos y operarios
+    de oficios' WHEN 8 THEN 'Operadores de instalaciones, máquinas y ensambladores' WHEN 9 THEN 'Ocupaciones elementales'
+    WHEN -99 THEN 'No respuesta' WHEN 999 THEN 'Respuesta no codificable' END
+  properties:
+    description: 'Etiqueta de cod_ciuo: Ocupaciones de las fuerza armadas | Directores, gerentes y administradores | Profesionales,
+      científicos e intelectuales | Técnicos y profesionales de nivel medio | Personal de apoyo administrativo | Trabajadores
+      de los servicios y vendedores de comercios y mercados | Agricultores y trabajadores calificados agropecuarios, forestales
+      y pesqueros | Artesanos y operarios de oficios | Operadores de instalaciones, máquinas y ensambladores | Ocupaciones
+      elementales | No respuesta | Respuesta no codificable'
+- name: cod_caenes
+  type: VARCHAR
+  properties:
+    description: 'CAENES a 1 dígito. Universo: Personas ocupadas.'
+- name: cod_caenes_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE cod_caenes WHEN '-99' THEN 'No respuesta' WHEN '999' THEN 'Respuesta no codificable' WHEN 'A' THEN 'Agricultura,
+    ganadería, silvicultura y pesca' WHEN 'B' THEN 'Explotación de minas y canteras' WHEN 'C' THEN 'Industrias manufactureras'
+    WHEN 'D' THEN 'Suministro de electricidad, gas, vapor y aire acondicionado' WHEN 'E' THEN 'Suministro de agua; evacuación
+    de aguas residuales, gestión de desechos y descontaminación' WHEN 'F' THEN 'Construcción' WHEN 'G' THEN 'Comercio al por
+    mayor y al por menor; reparación de vehículos automotores y motocicletas' WHEN 'H' THEN 'Transporte y almacenamiento'
+    WHEN 'I' THEN 'Actividades de alojamiento y de servicio de comidas' WHEN 'J' THEN 'Información y comunicaciones' WHEN
+    'K' THEN 'Actividades financieras y de seguros' WHEN 'L' THEN 'Actividades inmobiliarias' WHEN 'M' THEN 'Actividades profesionales,
+    científicas y técnicas' WHEN 'N' THEN 'Actividades de servicios administrativos y de apoyo' WHEN 'O' THEN 'Administración
+    pública y defensa; planes de seguridad social de afiliación obligatoria' WHEN 'P' THEN 'Enseñanza' WHEN 'Q' THEN 'Actividades
+    de atención de la salud humana y de asistencia social' WHEN 'R' THEN 'Actividades artísticas, de entretenimiento y recreativas'
+    WHEN 'S' THEN 'Otras actividades de servicios' WHEN 'T' THEN 'Actividades de los hogares como empleadores; actividades
+    no diferenciadas de los hogares como productores de bienes y servicios para uso propio' WHEN 'U' THEN 'Actividades de
+    organizaciones y órganos extraterritoriales' END
+  properties:
+    description: 'Etiqueta de cod_caenes: No respuesta | Respuesta no codificable | Agricultura, ganadería, silvicultura y
+      pesca | Explotación de minas y canteras | Industrias manufactureras | Suministro de electricidad, gas, vapor y aire
+      acondicionado | Suministro de agua; evacuación de aguas residuales, gestión de desechos y descontaminación | Construcción
+      | Comercio al por mayor y al por menor; reparación de vehículos automotores y motocicletas | Transporte y almacenamiento
+      | Actividades de alojamiento y de servicio de comidas | Información y comunicaciones | Actividades financieras y de
+      seguros | Actividades inmobiliarias | Actividades profesionales, científicas y técnicas | Actividades de servicios administrativos
+      y de apoyo | Administración pública y defensa; planes de seguridad social de afiliación obligatoria | Enseñanza | Actividades
+      de atención de la salud humana y de asistencia social | Actividades artísticas, de entretenimiento y recreativas | Otras
+      actividades de servicios | Actividades de los hogares como empleadores; actividades no diferenciadas de los hogares
+      como productores de bienes y servicios para uso propio | Actividades de organizaciones y órganos extraterritoriales'
+- name: p44_lug_trab
+  type: SMALLINT
+  properties:
+    description: '44. ¿En qué comuna o país se ubica su trabajo?. Universo: Personas ocupadas.'
+- name: p44_lug_trab_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p44_lug_trab WHEN 1 THEN 'En su comuna, en la vivienda donde reside' WHEN 2 THEN 'En su comuna, fuera de
+    la vivienda donde reside' WHEN 3 THEN 'En otra comuna' WHEN 4 THEN 'En otro país' WHEN 5 THEN 'Varias comunas o países'
+    WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p44_lug_trab: En su comuna, en la vivienda donde reside | En su comuna, fuera de la vivienda
+      donde reside | En otra comuna | En otro país | Varias comunas o países | No respuesta'
+- name: p44_lug_trab_esp
+  type: SMALLINT
+  properties:
+    description: 'Lugar de trabajo. Universo: Personas ocupadas.'
+- name: p44_lug_trab_esp_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p44_lug_trab_esp WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p44_lug_trab_esp: No respuesta'
+- name: p45_medio_transporte
+  type: SMALLINT
+  properties:
+    description: '45. ¿Cuál es el medio de transporte principal que utiliza para dirigirse a su lugar de trabajo?. Universo:
+      Personas ocupadas que no trabajan en la vivienda donde residen.'
+- name: p45_medio_transporte_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p45_medio_transporte WHEN 1 THEN 'Auto particular' WHEN 2 THEN 'Transporte público (bus, micro, metro,
+    tren, taxi, colectivo)' WHEN 3 THEN 'Caminando' WHEN 4 THEN 'Bicicleta (incluye scooter)' WHEN 5 THEN 'Motocicleta' WHEN
+    6 THEN 'Caballo, lancha o bote' WHEN 7 THEN 'Otro' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p45_medio_transporte: Auto particular | Transporte público (bus, micro, metro, tren, taxi, colectivo)
+      | Caminando | Bicicleta (incluye scooter) | Motocicleta | Caballo, lancha o bote | Otro | No respuesta'
+- name: p46a_tot_hijs_nac
+  type: SMALLINT
+  properties:
+    description: '46. ¿Cuántas hijas e hijos nacidos vivos ha tenido en total?. Universo: Mujeres de 15 años o más. Códigos
+      -99/-66 cargados como NULL.'
+- name: p46b_hijas_nac
+  type: SMALLINT
+  properties:
+    description: '46. Del total de hijas e hijos nacidos vivos, ¿cuántas son mujeres?. Universo: Mujeres de 15 años o más.
+      Códigos -99/-66 cargados como NULL.'
+- name: p46c_hijos_nac
+  type: SMALLINT
+  properties:
+    description: '46. Del total de hijas e hijos nacidos vivos, ¿cuántos son hombres?. Universo: Mujeres de 15 años o más.
+      Códigos -99/-66 cargados como NULL.'
+- name: p47a_tot_hijs_sobrev
+  type: SMALLINT
+  properties:
+    description: '47. ¿Cuántas hijas e hijos están vivos actualmente?. Universo: Mujeres de 15 años o más que han tenido hijos
+      nacidos vivos. Códigos -99/-66 cargados como NULL.'
+- name: p47b_hijas_sobrev
+  type: SMALLINT
+  properties:
+    description: '47. Del total de hijas e hijos que se encuentran vivos, ¿cuántas son mujeres?. Universo: Mujeres de 15 años
+      o más que han tenido hijos nacidos vivos. Códigos -99/-66 cargados como NULL.'
+- name: p47c_hijos_sobrev
+  type: SMALLINT
+  properties:
+    description: '47. Del total de hijas e hijos que se encuentran vivos, ¿cuántos son hombres?. Universo: Mujeres de 15 años
+      o más que han tenido hijos nacidos vivos. Códigos -99/-66 cargados como NULL.'
+- name: p48_anio_nac_uh
+  type: SMALLINT
+  properties:
+    description: '48. ¿En qué mes y año nació su última hija o hijo nacido vivo? Año. Universo: Mujeres de 15 años o más que
+      han tenido hijos nacidos vivos. Códigos -99/-66 cargados como NULL.'
+- name: p48_mes_nac_uh
+  type: SMALLINT
+  properties:
+    description: '48. ¿En qué mes y año nació su última hija o hijo nacido vivo? Mes. Universo: Mujeres de 15 años o más que
+      han tenido hijos nacidos vivos.'
+- name: p48_mes_nac_uh_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE p48_mes_nac_uh WHEN 1 THEN 'Enero' WHEN 10 THEN 'Octubre' WHEN 11 THEN 'Noviembre' WHEN 12 THEN 'Diciembre'
+    WHEN 2 THEN 'Febrero' WHEN 3 THEN 'Marzo' WHEN 4 THEN 'Abril' WHEN 5 THEN 'Mayo' WHEN 6 THEN 'Junio' WHEN 7 THEN 'Julio'
+    WHEN 8 THEN 'Agosto' WHEN 9 THEN 'Septiembre' WHEN -99 THEN 'No respuesta' END
+  properties:
+    description: 'Etiqueta de p48_mes_nac_uh: Enero | Octubre | Noviembre | Diciembre | Febrero | Marzo | Abril | Mayo | Junio
+      | Julio | Agosto | Septiembre | No respuesta'
+- name: div_genero
+  type: SMALLINT
+  properties:
+    description: 'Diversidades de género. Universo: Personas de 18 años o más.'
+- name: div_genero_etiqueta
+  type: VARCHAR
+  is_calculated: true
+  expression: CASE div_genero WHEN 1 THEN 'Sí' WHEN 2 THEN 'No' WHEN 3 THEN 'No clasificable' WHEN -66 THEN 'Valor suprimido
+    por anonimización' END
+  properties:
+    description: 'Etiqueta de div_genero: Sí | No | No clasificable | Valor suprimido por anonimización'
+- name: region_ref
+  type: regiones
+  relationship: personas_regiones
+- name: region_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: region_ref.nombre
+  properties:
+    description: Nombre de la region.
+- name: provincia_ref
+  type: provincias
+  relationship: personas_provincias
+- name: provincia_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: provincia_ref.nombre
+  properties:
+    description: Nombre de la provincia.
+- name: comuna_ref
+  type: comunas
+  relationship: personas_comunas
+- name: comuna_nombre
+  type: VARCHAR
+  is_calculated: true
+  expression: comuna_ref.nombre
+  properties:
+    description: Nombre de la comuna.
+properties:
+  description: 'Censo 2024: una fila por persona.'

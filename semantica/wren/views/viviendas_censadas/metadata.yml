@@ -1,0 +1,4 @@
+name: viviendas_censadas
+statement: SELECT * FROM viviendas WHERE tipo_operativo IN (2, 3)
+properties:
+  description: 'Viviendas censadas oficiales (7.642.716): particulares y colectivas, sin el operativo calle.'

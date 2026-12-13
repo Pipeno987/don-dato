@@ -1,0 +1,15 @@
+name: provincias
+table_reference:
+  catalog: ''
+  schema: censo
+  table: provincias
+primary_key: provincia
+columns:
+- name: provincia
+  type: SMALLINT
+- name: nombre
+  type: VARCHAR
+- name: region
+  type: SMALLINT
+properties:
+  description: Provincias de Chile (56).

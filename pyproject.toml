@@ -1,0 +1,43 @@
+[project]
+name = "ia-local-pymes"
+version = "0.1.0"
+description = "Preguntas en lenguaje natural sobre los datos de una pyme, 100% local (text-to-SQL + RAG)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Servicio asistente (lo que corre en el contenedor)
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.2",
+    "pyjwt>=2.10",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0.4",
+    "sentence-transformers>=6.3.0",
+    "torch>=2.15.0",
+    "uvicorn>=0.32",
+]
+
+[dependency-groups]
+# Ingesta y evaluación: se instalan en el equipo de desarrollo, no en la imagen del asistente
+ingesta = [
+    "faker>=40.69.0",
+    "gliner>=0.2.30",
+    "gliner2>=2.2.0",
+    "protobuf>=7.37.0",
+    "pypdfium2>=5.15.2",
+    "wrenai[postgres]>=0.18.1",
+]
+
+[tool.uv]
+package = false
+default-groups = ["ingesta"]
+
+# PyTorch solo CPU: GLiNER y el reranker corren en CPU (la GPU queda para el LLM)
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

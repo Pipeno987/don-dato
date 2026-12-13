@@ -1,0 +1,246 @@
+# IA local para pymes · servicios locales
+# Uso:  docker compose up -d      (requiere .env; ver .env.example)
+
+name: ia-local-pymes
+
+# Registros de Docker acotados: rotan a los 10 MB y se guardan 3 archivos por servicio.
+x-registros: &registros
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Red cerrada (Fase 5): la base, el asistente, Open WebUI y la mantención viven en «interna», que no tiene
+# salida a internet. Solo las «puertas» (socat, sin otra lógica) están además en «salida», para publicar
+# los puertos locales y llegar a Ollama en el host.
+networks:
+  interna:
+    internal: true
+  salida:
+
+services:
+  # PostgreSQL 17 + pgvector: tablas del negocio y vectores en una sola base.
+  db:
+    # Imagen fijada por digest (pg17 = PostgreSQL 17.12 + pgvector 1.0.0, descargada el 11-dic-2026).
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    restart: unless-stopped
+    # Ajustes para el equipo de desarrollo (32 GB RAM, NVMe) y cargas masivas con COPY.
+    # shared_buffers en 1 GB (antes 4 GB): esa memoria no se libera, y con 32 GB le quitaba
+    # al LLM la RAM donde viven los expertos del modelo (docs/HARDWARE.md, sección "La RAM").
+    # Las tablas igual quedan en la caché del sistema operativo.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=16GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - maintenance_work_mem=2GB
+      - -c
+      - max_wal_size=8GB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_parallel_workers_per_gather=4
+      - -c
+      - max_parallel_maintenance_workers=4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ia_local}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en .env}
+      LECTOR_USER: ${LECTOR_USER:-lector_llm}
+      LECTOR_PASSWORD: ${LECTOR_PASSWORD:?definir LECTOR_PASSWORD en .env}
+      OPENWEBUI_DB_PASSWORD: ${OPENWEBUI_DB_PASSWORD:?definir OPENWEBUI_DB_PASSWORD en .env}
+    networks: [interna]
+    logging: *registros
+    volumes:
+      # Volumen en un disco Linux (ext4). No usar un disco exFAT: no maneja permisos.
+      - pgdata:/var/lib/postgresql/data
+      # Scripts de inicialización: solo corren cuando el volumen está vacío.
+      - ./services/postgres/init:/docker-entrypoint-initdb.d:ro
+      # Datos crudos (CSV/PDF del INE) de solo lectura, para cargas con COPY.
+      - ${DATA_RAW_DIR:-./data/raw}:/datos:ro
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Ollama corre en el host y escucha solo en 127.0.0.1. Este reenvío lo hace
+  # visible para los contenedores en la IP del puente de Docker (host.docker.internal),
+  # sin exponerlo a la red local ni modificar el servicio del sistema.
+  ollama-proxy:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - "TCP-LISTEN:11434,bind=${DOCKER_HOST_IP:-172.17.0.1},fork,reuseaddr"
+      - "TCP:127.0.0.1:11434"
+    logging: *registros
+
+  # Puertas: reenvíos TCP mínimos entre la red interna y el equipo. Solo escuchan en 127.0.0.1.
+  puerta-db:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    restart: unless-stopped
+    networks: [interna, salida]
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    command: ["TCP-LISTEN:5432,fork,reuseaddr", "TCP:db:5432"]
+    logging: *registros
+
+  puerta-web:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    restart: unless-stopped
+    networks: [interna, salida]
+    ports:
+      - "127.0.0.1:${WEBUI_PORT:-3000}:3000"
+    command: ["TCP-LISTEN:3000,fork,reuseaddr", "TCP:open-webui:8080"]
+    logging: *registros
+
+  # Pasarela a Ollama: los contenedores internos llegan a Ollama solo por aquí. El nombre termina en
+  # .internal porque Ollama rechaza (403) los nombres de host que no reconoce como locales.
+  ollama-gw:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    restart: unless-stopped
+    networks:
+      interna:
+        aliases: [ollama.internal]
+      salida:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["TCP-LISTEN:11434,fork,reuseaddr", "TCP:host.docker.internal:11434"]
+    logging: *registros
+
+  # Asistente: decide entre SQL y documentos. Solo es accesible desde la red interna (sin puertos publicados).
+  asistente:
+    build:
+      context: .
+      dockerfile: services/asistente/Dockerfile
+    image: ia-local-pymes/asistente:fase6
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-ia_local}
+      LECTOR_USER: ${LECTOR_USER:-lector_llm}
+      LECTOR_PASSWORD: ${LECTOR_PASSWORD:?definir LECTOR_PASSWORD en .env}
+      RAG_USER: ${RAG_USER:-rag_lector}
+      RAG_PASSWORD: ${RAG_PASSWORD:?definir RAG_PASSWORD en .env}
+      OLLAMA_URL: http://ollama.internal:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen3.6:35b}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+      ASISTENTE_API_KEY: ${ASISTENTE_API_KEY:?definir ASISTENTE_API_KEY en .env}
+      FORWARD_USER_INFO_HEADER_JWT_SECRET: ${FORWARD_USER_INFO_HEADER_JWT_SECRET:?definir en .env}
+      # Empresas (dominios/<nombre>) que atiende el asistente; cada una es un modelo en Open WebUI
+      DOMINIOS: ${DOMINIOS:-censo}
+      RETENCION_DIAS: ${RETENCION_DIAS:-90}
+    networks: [interna]
+    logging: *registros
+    volumes:
+      # Modelos de Hugging Face (reranker) ya descargados; solo lectura y sin red (HF_HUB_OFFLINE=1).
+      - ${HF_HOME:?definir HF_HOME en .env}:/modelos:ro
+      # Registro de uso (quién, qué camino, qué SQL); un archivo por día, se borra a los RETENCION_DIAS
+      - registros:/registros
+
+  # Open WebUI: interfaz de chat con usuarios, grupos e historial. Sin red externa ni telemetría.
+  open-webui:
+    # v0.14.0-slim (sin modelos de embedding incluidos), fijada por digest el 11-dic-2026.
+    image: ghcr.io/open-webui/open-webui:v0.14.0-slim@sha256:a1f53f3eef2c36ea9881940691eeed6a99fea48288485b78a8d3eba860814a1e
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      asistente:
+        condition: service_started
+    networks: [interna]
+    logging: *registros
+    volumes:
+      - openwebui:/app/backend/data
+    environment:
+      WEBUI_NAME: "IA local · Censo 2024"
+      # Orígenes permitidos (separados por «;»): el local y, si se usa, el de la VPN
+      CORS_ALLOW_ORIGIN: ${WEBUI_ORIGENES:-http://localhost:3000}
+      # Usuarios, grupos y conversaciones en su propia base de PostgreSQL (un solo respaldo, borrado por plazo)
+      DATABASE_URL: postgresql://openwebui:${OPENWEBUI_DB_PASSWORD}@db:5432/openwebui
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?definir WEBUI_SECRET_KEY en .env}
+      WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL:?definir WEBUI_ADMIN_EMAIL en .env}
+      WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD:?definir WEBUI_ADMIN_PASSWORD en .env}
+      WEBUI_ADMIN_NAME: Administrador
+      # Nada sale del equipo
+      OFFLINE_MODE: "true"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      SCARF_NO_ANALYTICS: "true"
+      DO_NOT_TRACK: "true"
+      ANONYMIZED_TELEMETRY: "false"
+      ENABLE_COMMUNITY_SHARING: "false"
+      ENABLE_WEB_SEARCH: "false"
+      ENABLE_IMAGE_GENERATION: "false"
+      ENABLE_CODE_EXECUTION: "false"
+      ENABLE_CODE_INTERPRETER: "false"
+      ENABLE_AUTOMATIONS: "false"
+      ENABLE_CALENDAR: "false"
+      ENABLE_MEMORIES: "false"
+      ENABLE_NOTES: "false"
+      # Un solo modelo: el asistente. Sin acceso directo a Ollama ni conexiones propias de los usuarios.
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_DIRECT_CONNECTIONS: "false"
+      OPENAI_API_BASE_URLS: http://asistente:8000/v1
+      OPENAI_API_KEYS: ${ASISTENTE_API_KEY}
+      DEFAULT_MODELS: asistente-censo
+      # Identidad firmada para el asistente (los grupos los agrega configurar.py como encabezado)
+      ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      FORWARD_USER_INFO_HEADER_JWT_SECRET: ${FORWARD_USER_INFO_HEADER_JWT_SECRET}
+      # Las tareas automáticas (títulos, etiquetas, sugerencias) gastarían el LLM en cada pregunta
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+      ENABLE_SEARCH_QUERY_GENERATION: "false"
+      ENABLE_RETRIEVAL_QUERY_GENERATION: "false"
+      # Subir archivos los indexaría con el RAG propio de Open WebUI, sin enmascarar datos personales
+      USER_PERMISSIONS_CHAT_FILE_UPLOAD: "false"
+      BYPASS_EMBEDDING_AND_RETRIEVAL: "true"
+      # Cuentas: solo las crea el administrador
+      ENABLE_SIGNUP: "false"
+      DEFAULT_USER_ROLE: pending
+      ENABLE_API_KEYS: "false"
+      # El administrador no puede leer las conversaciones de los demás
+      ENABLE_ADMIN_CHAT_ACCESS: "false"
+      ENABLE_ADMIN_EXPORT: "false"
+
+  # Mantención diaria a las 03:00: respaldo (Open WebUI, rag, roles) y borrado por plazo (Ley 21.719).
+  # Si el equipo estuvo apagado a esa hora, corre al encender. Manual: docker compose exec mantencion bash /mantencion/mantencion.sh ahora
+  mantencion:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [interna]
+    logging: *registros
+    entrypoint: ["bash", "/mantencion/mantencion.sh"]
+    environment:
+      TZ: America/Santiago
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-admin}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-ia_local}
+      RETENCION_DIAS: ${RETENCION_DIAS:-90}
+      RESPALDO_DIAS: ${RESPALDO_DIAS:-14}
+    volumes:
+      - ./services/mantencion:/mantencion:ro
+      # Respaldos fuera del volumen de la base (en un cliente: disco externo o NAS)
+      - ${RESPALDO_DIR:?definir RESPALDO_DIR en .env}:/respaldos
+      - registros:/registros
+
+volumes:
+  pgdata:
+  openwebui:
+  registros:

@@ -1,0 +1,65 @@
+# Frutícola Las Vertientes (FICTICIA): lo que el asistente necesita saber del cliente.
+
+nombre: Frutícola Las Vertientes
+esquema: fruticola
+modelo_id: asistente-fruticola
+modelo_nombre: Asistente Las Vertientes
+descripcion: >
+  Frutícola Las Vertientes, productora y exportadora de cereza, arándano, manzana y kiwi en el Maule (Chile),
+  con packing propio. Datos de las temporadas 2023-24 a 2025-26 (julio a junio), todas ya cerradas.
+descripcion_datos: >
+  la base de datos de la frutícola: cuarteles y hectáreas, cosecha diaria, pagos a trato, packing (lotes,
+  calibres, exportable), control de calidad, embarques, ventas, liquidaciones y retornos, costos y dólar.
+descripcion_documentos: >
+  documentos de texto de la frutícola: reclamos de importadores, informes de control de calidad, manuales de
+  cosecha y de packing, protocolo de exportación a China, contratos de temporada, correos y actas comerciales.
+
+# Grupo de Open WebUI → tablas que el asistente puede consultar para ese grupo. Quien está en varios grupos ve la
+# suma. Lo aplica PostgreSQL (seguridad por fila según app.areas), no el modelo.
+areas:
+  gerencia: todas
+  comercial: [temporadas, especies, variedades, clientes, embarques, ventas, liquidaciones, tipo_cambio]
+  campo: [temporadas, especies, variedades, predios, cuarteles, cuadrillas, cosecha, costos]
+  calidad: [temporadas, especies, variedades, predios, cuarteles, recepciones, procesos, controles_calidad]
+  administracion: [temporadas, especies, variedades, predios, cuarteles, cuadrillas, cosecha, pagos_trato, trabajadores, costos]
+
+# Columnas que el rol del asistente no puede leer nunca, para ningún grupo (datos personales que no hacen falta
+# para responder).
+columnas_ocultas:
+  trabajadores: [rut, nombre]
+
+# Grupo de Open WebUI → grupos de los documentos que puede ver en la búsqueda de texto.
+grupos_documentos:
+  "*": [todos]
+  gerencia: [todos, comercial, calidad, administracion, gerencia]
+  comercial: [todos, comercial]
+  campo: [todos]
+  calidad: [todos, calidad]
+  administracion: [todos, administracion]
+
+fuente: base de datos de Frutícola Las Vertientes
+
+sugerencias:
+  - ¿Qué variedad de cereza tuvo el mejor rendimiento por hectárea en 2024-25?
+  - ¿Cuál fue el retorno FOB por caja de cereza en China en cada temporada?
+  - ¿De qué se quejaron los clientes chinos en la temporada 2025-26?
+  - ¿Qué dice el manual sobre cosechar cereza con lluvia?
+
+# Open WebUI (services/open-webui/configurar.py): grupos que ven este modelo y usuarios de prueba
+# (correo y clave en .env: <clave>_EMAIL y <clave>_PASSWORD).
+open_webui:
+  grupos:
+    gerencia: Gerencia general (ve todo)
+    comercial: Área comercial (clientes, embarques, ventas y liquidaciones)
+    campo: Área de campo (cuarteles, cosecha y costos)
+    calidad: Packing y control de calidad
+    administracion: Administración y personal (trabajadores, pagos a trato y costos)
+  descripcion: >
+    Pregunta por las cifras de la frutícola (cosecha, packing, ventas, retornos, costos) o por sus documentos
+    (reclamos, informes de calidad, manuales, contratos). Cada área ve solo lo suyo.
+  usuarios_prueba:
+    - {nombre: Gerencia de prueba, clave: PRUEBA_GERENCIA, grupos: [gerencia]}
+    - {nombre: Comercial de prueba, clave: PRUEBA_COMERCIAL, grupos: [comercial]}
+    - {nombre: Campo de prueba, clave: PRUEBA_CAMPO, grupos: [campo]}
+    - {nombre: Calidad de prueba, clave: PRUEBA_CALIDAD, grupos: [calidad]}
+    - {nombre: Administración de prueba, clave: PRUEBA_ADMINISTRACION, grupos: [administracion]}
