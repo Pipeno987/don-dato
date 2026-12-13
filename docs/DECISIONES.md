@@ -195,6 +195,30 @@ Decidido en la Fase 6, con la frutícola ficticia «Las Vertientes» como caso. 
 - frutícola: direcciones 18–20/21 → 21/21;
 - reclamos del censo: siguen en 177/177, con la misma precisión.
 
+## 15. Descarga en Excel de las respuestas con números (12-dic-2026)
+
+**Qué.** Cuando una respuesta SQL trae más de una fila, el chat muestra «📥 Descargar todas las filas en Excel». El archivo trae una hoja con los datos (encabezado fijo y filtros) y otra con la pregunta, la fecha, el SQL y un aviso si se llegó al máximo de filas.
+
+**El enlace guarda la consulta, no los datos.** Se generan al hacer clic: se vuelve a correr el SQL con `lector_llm` y las mismas áreas, hasta 100.000 filas (`EXPORT_MAX_FILAS`), y el Excel se arma en memoria.
+- No quedan planillas con datos en el disco ni en los respaldos.
+- La seguridad por fila y las columnas ocultas se aplican igual que en el chat.
+- El enlace dura 24 horas (`EXPORT_HORAS`).
+- Costo: los datos son los del momento del clic, no los del momento de la pregunta. En una base que se carga desde planillas, casi siempre es lo mismo.
+
+**Solo descarga quien preguntó.** La puerta web pasó de socat a nginx para mandar `/descargas/` al asistente. El asistente le pregunta a Open WebUI (`GET /api/v1/auths/`, con la cookie de sesión) quién es el usuario y lo compara con el dueño del enlace.
+- Se descartó firmar las cookies de Open WebUI desde el asistente: habría que darle `WEBUI_SECRET_KEY`, y no vería las sesiones cerradas.
+- Se descartó dejar el archivo como adjunto de Open WebUI: el asistente no tiene una sesión del usuario para subirlo.
+- Se descartó un enlace «secreto» sin sesión: cualquiera que lo viera podría bajar los datos.
+
+**El modelo no participa.** No lee las filas del Excel, así que su tamaño no cambia la velocidad ni la memoria del LLM. Medido: 511 filas en 0,1 s, y 100.000 filas × 6 columnas en ~6 s (3 MB).
+
+**Fórmulas.** Un texto de la base que empiece con «=» se guarda como texto, no como fórmula, para que una planilla del ERP no pueda meter una fórmula en el Excel de otra persona.
+
+**Límites que quedan:**
+- El Excel trae exactamente lo que dice el SQL mostrado. Si el modelo agregó un `LIMIT` o agrupó, el archivo también.
+- Conceptos como «cliente frecuente» no están definidos en la capa semántica. El modelo elegiría un criterio por su cuenta, aunque se vea en el SQL.
+- Las áreas quedan fijadas al momento de la pregunta. Si a alguien le quitan un área, su enlace sigue sirviendo hasta que vence (máximo 24 horas).
+
 ## Preguntas abiertas
 
 - ¿Cuántos usuarios simultáneos tiene un cliente típico? (supuesto: 1 a 5)

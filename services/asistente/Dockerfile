@@ -21,7 +21,8 @@ COPY dominios dominios
 COPY rag rag
 COPY asistente asistente
 
-RUN useradd --system --uid 10001 asistente && mkdir /registros && chown asistente /registros
+RUN useradd --system --uid 10001 asistente && mkdir /registros /exportaciones \
+    && chown asistente /registros /exportaciones && chmod 700 /exportaciones
 USER asistente
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s \

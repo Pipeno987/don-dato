@@ -10,6 +10,7 @@ Seguridad:
   - Cada dominio (empresa) de DOMINIOS es un modelo distinto: asistente-censo, asistente-fruticola…
 
 Flujo: última pregunta (reescrita con el historial si hace falta) → enrutador → SQL o documentos.
+Las respuestas SQL con varias filas traen un enlace /descargas/<id> para bajarlas en Excel (asistente/exportar.py).
 Uso local:  uv run uvicorn asistente.app:app --port 8000
 """
 
@@ -25,11 +26,12 @@ import time
 import uuid
 
 import jwt
-from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+import psycopg
+from fastapi import Cookie, FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 
-from asistente import sql as sql_path
-from dominios.config import Domain, by_model, enabled, normalize_group
+from asistente import exportar, sql as sql_path
+from dominios.config import Domain, by_model, enabled, load, normalize_group
 from rag import buscar
 from rag.enrutar import route
 
@@ -121,6 +123,10 @@ def respond(messages: list[dict], user: dict, domain: Domain) -> tuple[str, dict
             a = sql_path.answer(question, domain, areas)
             text = sql_path.to_markdown(a, domain)
             meta = {"ruta": "sql", "sql": a.sql, "error": a.error, "intentos": a.attempts, "sin_acceso": a.denied}
+            if not a.error and len(a.rows) > 1:  # una sola fila (un total) no necesita planilla
+                eid = exportar.create(user["id"], domain.key, question, a.sql, areas)
+                text += exportar.link_markdown(eid, len(a.rows), a.truncated, sql_path.SHOW_ROWS)
+                meta["exportacion"] = eid
         else:
             a = buscar.answer(question, doc_groups, domain.key)
             text = documents_markdown(a)
@@ -131,7 +137,7 @@ def respond(messages: list[dict], user: dict, domain: Domain) -> tuple[str, dict
     # Registro mínimo (Ley 21.719): quién, qué camino y cuánto tardó; no se guarda la respuesta.
     usage.info(json.dumps({"fecha_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "usuario": user["id"],
                            "dominio": domain.key, "areas": areas, "grupos_documentos": doc_groups,
-                           "ruta": meta["ruta"], "sql": meta.get("sql"),
+                           "ruta": meta["ruta"], "sql": meta.get("sql"), "exportacion": meta.get("exportacion"),
                            "total_s": meta["total_s"]}, ensure_ascii=False))
     log.info("pregunta respondida por %s en %.1f s", meta["ruta"], meta["total_s"])
     return text, meta
@@ -189,6 +195,54 @@ async def chat_completions(request: Request,
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream")
+
+
+# ----------------------------------------------------------------------------- descargas en Excel
+def notice(title: str, body: str, status: int) -> HTMLResponse:
+    html = (f"<!DOCTYPE html><html lang='es'><meta charset='utf-8'><title>{title}</title>"
+            "<body style='font-family:system-ui,sans-serif;max-width:36rem;margin:4rem auto;line-height:1.5'>"
+            f"<h1 style='font-size:1.3rem'>{title}</h1><p>{body}</p><p><a href='/'>Volver al chat</a></p></body></html>")
+    return HTMLResponse(html, status, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/descargas/{eid}")
+def download(eid: str, authorization: str | None = Header(None), token: str | None = Cookie(None)):
+    """Llega por la puerta web (nginx). Solo descarga quien hizo la pregunta, con su sesión de Open WebUI."""
+    spec = exportar.load(eid)
+    if spec is None:
+        return notice("El enlace ya no sirve", f"Los enlaces de descarga duran {exportar.HOURS:g} horas. "
+                      "Vuelve a hacer la pregunta en el chat para obtener uno nuevo.", 404)
+    user = exportar.session_user(authorization, token)
+    if user is None:
+        return notice("Inicia sesión", "Abre el chat, inicia sesión con tu usuario y vuelve a hacer clic en el "
+                      "enlace de descarga.", 401)
+    if user["id"] != spec["usuario"]:
+        usage.info(json.dumps({"fecha_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "usuario": user["id"],
+                               "evento": "descarga_rechazada", "exportacion": eid, "dueno": spec["usuario"]},
+                              ensure_ascii=False))
+        return notice("Este enlace es de otra persona", "Solo puede descargar el archivo quien hizo la pregunta. "
+                      "Hazla tú en el chat para obtener tu propio enlace.", 403)
+    t0 = time.perf_counter()
+    try:
+        cols, rows, truncated = exportar.fetch(spec["sql"], spec["areas"])
+    except psycopg.Error as e:
+        log.warning("descarga %s falló: %s", eid, str(e).strip().splitlines()[0][:200])
+        return notice("No se pudo generar el archivo", "La consulta no terminó (puede ser muy grande). Acota la "
+                      "pregunta, por ejemplo por fecha, y vuelve a intentarlo.", 500)
+    try:
+        company = load(spec["dominio"]).name
+    except Exception:  # noqa: BLE001
+        company = spec["dominio"]
+    data = exportar.workbook(cols, rows, truncated, question=spec["pregunta"], sql=spec["sql"], company=company)
+    # Registro (Ley 21.719): quién bajó qué consulta y cuántas filas; no los datos.
+    usage.info(json.dumps({"fecha_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "usuario": user["id"],
+                           "evento": "descarga", "exportacion": eid, "dominio": spec["dominio"],
+                           "areas": spec["areas"], "sql": spec["sql"], "filas": len(rows), "truncado": truncated,
+                           "total_s": round(time.perf_counter() - t0, 1)}, ensure_ascii=False))
+    log.info("descarga de %d filas en %.1f s", len(rows), time.perf_counter() - t0)
+    return Response(data, media_type=exportar.XLSX, headers={
+        "Content-Disposition": f'attachment; filename="{exportar.filename(spec["dominio"])}"',
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @app.on_event("startup")

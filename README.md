@@ -54,6 +54,8 @@ $1 millón (CLP).
 - **Cifras → text-to-SQL sobre una capa semántica.** Un archivo YAML por empresa define las métricas aprobadas, las
   convenciones (temporada de julio a junio, monedas, cajas por especie) y los conceptos del negocio. El modelo escribe
   el SQL y lo ejecuta con un rol de PostgreSQL **de solo lectura**. Cada respuesta muestra el SQL y los filtros que usó.
+  Si trae varias filas, se puede bajar completa en Excel: el enlace solo sirve a quien hizo la pregunta y respeta sus
+  permisos.
 - **Documentos → RAG con los datos personales tapados antes de indexar.** Reglas para lo que tiene formato (RUT con
   dígito verificador, teléfonos, correos, direcciones) más GLiNER para nombres y direcciones. Lo que no se necesita
   para responder nunca entra al índice.

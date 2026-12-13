@@ -448,3 +448,30 @@ Caso: **Frutícola Las Vertientes**, una exportadora ficticia del Maule (cereza,
 - **La guía de hardware por usuarios es una estimación** (fila M/M/1). Con la frutícola solo se midió una persona a la vez.
 - **Faltan pruebas en Ubuntu 24.04 y con GPU NVIDIA.** El instalador las contempla, pero solo se probó Debian 13 sin GPU en la VM y con AMD en el equipo de desarrollo.
 - **Ley 21.719:** el checklist necesita la revisión de un abogado antes de usarlo con un cliente.
+
+## Mejora · Descarga en Excel (12-dic-2026)
+
+Pedido: poder sacar los datos de una respuesta (por ejemplo, «ventas de tal día de clientes de tal mercado») a un Excel para descargar. Antes el chat mostraba 20 filas y la consulta leía como máximo 200.
+
+### Qué se hizo
+
+- `asistente/exportar.py`: enlaces de descarga, validación de la sesión con Open WebUI y armado del Excel (hoja «Datos» y hoja «Consulta»).
+- `puerta-web` pasó de socat a nginx sin privilegios (`services/puerta-web/nginx.conf`): todo va a Open WebUI salvo `/descargas/`.
+- Nuevo volumen `exportaciones` (solo la consulta pendiente, 24 horas) y variables `EXPORT_HORAS` y `EXPORT_MAX_FILAS`.
+- Cada descarga y cada intento con otra sesión quedan en el registro de uso.
+- Decisión y alternativas descartadas en DECISIONES §15.
+
+### Prueba
+
+Con el usuario comercial de la frutícola, por la puerta web, como un navegador: «Lista las ventas de diciembre de 2024 con fecha, cliente, mercado, especie, kilos y monto en USD».
+- Respuesta en 25 s, con el enlace. El Excel trajo las 511 filas, en 0,1 s.
+- El usuario de campo con su propia sesión: 403 (y queda anotado). Sin sesión o con una cookie falsa: 401. Un enlace inexistente: 404.
+- El chat sigue funcionando por nginx (página, WebSocket) y `/v1/` no llega al asistente.
+- Planilla de prueba: textos que empiezan con «=» quedan como texto; fechas en formato día-mes-año; 100.000 filas en ~6 s.
+
+### Pendiente
+
+- **Falta probar el clic en la pantalla del chat** (que Open WebUI muestre el enlace relativo y el navegador baje el archivo). Se probó por la API y con la cookie, no haciendo clic.
+- No se corrió `eval.chat` completo (~15 min) después del cambio de puerta.
+- Definir «cliente frecuente» (y conceptos parecidos) en la capa semántica de cada empresa.
+

@@ -11,7 +11,7 @@ x-registros: &registros
     max-file: "3"
 
 # Red cerrada (Fase 5): la base, el asistente, Open WebUI y la mantención viven en «interna», que no tiene
-# salida a internet. Solo las «puertas» (socat, sin otra lógica) están además en «salida», para publicar
+# salida a internet. Solo las «puertas» (socat o nginx, sin otra lógica) están además en «salida», para publicar
 # los puertos locales y llegar a Ollama en el host.
 networks:
   interna:
@@ -91,13 +91,19 @@ services:
     command: ["TCP-LISTEN:5432,fork,reuseaddr", "TCP:db:5432"]
     logging: *registros
 
+  # Puerta del chat: nginx sin privilegios. Todo va a Open WebUI salvo /descargas/ (Excel de las respuestas),
+  # que va al asistente. Ver services/puerta-web/nginx.conf.
   puerta-web:
-    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    # nginx 1.29 (alpine, usuario sin privilegios), descargada el 12-dic-2026.
+    image: nginxinc/nginx-unprivileged@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
     restart: unless-stopped
     networks: [interna, salida]
     ports:
       - "127.0.0.1:${WEBUI_PORT:-3000}:3000"
-    command: ["TCP-LISTEN:3000,fork,reuseaddr", "TCP:open-webui:8080"]
+    volumes:
+      - ./services/puerta-web/nginx.conf:/etc/nginx/nginx.conf:ro
+    read_only: true
+    tmpfs: [/tmp]
     logging: *registros
 
   # Pasarela a Ollama: los contenedores internos llegan a Ollama solo por aquí. El nombre termina en
@@ -140,6 +146,11 @@ services:
       # Empresas (dominios/<nombre>) que atiende el asistente; cada una es un modelo en Open WebUI
       DOMINIOS: ${DOMINIOS:-censo}
       RETENCION_DIAS: ${RETENCION_DIAS:-90}
+      # Enlaces de descarga en Excel: cuántas horas sirven y cuántas filas trae como máximo
+      EXPORT_HORAS: ${EXPORT_HORAS:-24}
+      EXPORT_MAX_FILAS: ${EXPORT_MAX_FILAS:-100000}
+      # Para confirmar, en cada descarga, quién tiene la sesión abierta en el navegador
+      OPENWEBUI_URL: http://open-webui:8080
     networks: [interna]
     logging: *registros
     volumes:
@@ -147,6 +158,8 @@ services:
       - ${HF_HOME:?definir HF_HOME en .env}:/modelos:ro
       # Registro de uso (quién, qué camino, qué SQL); un archivo por día, se borra a los RETENCION_DIAS
       - registros:/registros
+      # Descargas pendientes: solo la consulta y quién la pidió (no los datos); se borran a las EXPORT_HORAS
+      - exportaciones:/exportaciones
 
   # Open WebUI: interfaz de chat con usuarios, grupos e historial. Sin red externa ni telemetría.
   open-webui:
@@ -244,3 +257,4 @@ volumes:
   pgdata:
   openwebui:
   registros:
+  exportaciones:

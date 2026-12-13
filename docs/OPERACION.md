@@ -7,12 +7,15 @@ Cómo queda protegido el sistema, qué se guarda y por cuánto tiempo, cómo se 
 ```
               equipo (127.0.0.1)                       red «interna» de Docker (sin salida)
 navegador ──► :3000 ── puerta-web ──────────────► open-webui ──► asistente ──► db
+                            └── /descargas/ ────────────────────────► asistente
 DBeaver   ──► :5432 ── puerta-db  ──────────────► db                │
 Ollama (host) ◄── ollama-proxy ◄── ollama-gw ◄──────────────────────┘ (ollama.internal)
 ```
 
 - **Red `interna` (`internal: true`).** La base, el asistente, Open WebUI y la mantención están solo en esta red. Docker no les da salida: no llegan a internet, ni a la red de la oficina, ni a otros puertos del equipo. Desde cada contenedor se intentó abrir conexiones a internet, al equipo y al router, y resolver nombres externos: todo falla.
-- **Puertas (`puerta-web`, `puerta-db`, `ollama-gw`).** Son reenvíos TCP con socat, sin otra lógica, cada uno hacia un único destino fijo. Escuchan solo en `127.0.0.1`.
+- **Puertas (`puerta-db`, `ollama-gw`).** Son reenvíos TCP con socat, sin otra lógica, cada uno hacia un único destino fijo. Escuchan solo en `127.0.0.1`.
+- **Puerta del chat (`puerta-web`).** Es nginx, sin privilegios y con el disco de solo lectura (`services/puerta-web/nginx.conf`). Todo va a Open WebUI, salvo `/descargas/`, que va al asistente para bajar los Excel de las respuestas. Las demás rutas del asistente (`/v1/…`) no pasan. No guarda registro de accesos.
+- **Descargas en Excel.** El enlace solo sirve a quien hizo la pregunta. En cada descarga el asistente le pregunta a Open WebUI de quién es la sesión del navegador. La consulta se vuelve a correr con `lector_llm` y las mismas áreas, y el archivo se arma en memoria, sin quedar copia en el equipo. Si se abre con otra sesión, responde 403 y lo anota.
 - **Nombre de la pasarela a Ollama.** Ollama rechaza (403) los nombres de host que no reconoce como locales, así que la pasarela se llama `ollama.internal`.
 
 ## 2. Base de datos
@@ -40,6 +43,8 @@ docker compose exec db bash /docker-entrypoint-initdb.d/02-endurecer.sh
 |---|---|---|
 | Conversaciones del chat, valoraciones e historial de preguntas | Base `openwebui` | **90 días** (`RETENCION_DIAS`) |
 | Registro de uso del asistente: usuario (id), grupos, camino, SQL y tiempo; **sin la pregunta ni la respuesta** | Volumen `registros`, un archivo por día | **90 días** |
+| Descargas en Excel pendientes: SQL, pregunta, áreas e id del usuario (**no los datos**) | Volumen `exportaciones` | **24 horas** (`EXPORT_HORAS`); se borran al crear la siguiente |
+| Cada descarga (usuario, SQL, filas) y cada intento con otra sesión | Registro de uso | **90 días** |
 | Registros técnicos de Docker | Docker | Rotan a los 10 MB, con 3 archivos por servicio |
 | Respaldos | `RESPALDO_DIR` | **14 días** (`RESPALDO_DIAS`) |
 
