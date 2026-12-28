@@ -1,7 +1,8 @@
 """Carga planillas Excel o CSV (exportadas del ERP de un cliente) en el esquema de su dominio.
 
 Lee dominios/<dominio>/carga.yml, que dice qué archivo y qué columna van a cada tabla y columna, y cómo leer
-cada valor (fechas dd-mm-aaaa, coma decimal, RUT con dígito verificador, Sí/No…).
+cada valor (fechas dd-mm-aaaa, coma decimal, RUT con dígito verificador, Sí/No…). Para una empresa nueva,
+carga.yml lo escribe `empresa.sh` a partir de sus planillas (docs/DATOS_PROPIOS.md).
 
   1. Lee y valida todo antes de tocar la base. Si hay errores, los informa (archivo, fila, columna, valor y
      motivo) y no carga nada.
@@ -17,8 +18,9 @@ import argparse
 import csv
 import re
 import sys
+import warnings
 import time
-from datetime import date, datetime
+from datetime import date, datetime, time as clock
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -28,6 +30,8 @@ from openpyxl import load_workbook
 from ingest.censo.cargar import ROOT, pg_connect
 
 MAX_ERRORS = 30
+SHEET_COLUMN = "(hoja)"   # «columna» con el nombre de la hoja, para juntar hojas iguales (Enero, Febrero…)
+TOTAL_ROW = re.compile(r"(sub)?\s*total(es)?\b|suma\b", re.I)
 
 
 class LoadError(Exception):
@@ -57,7 +61,9 @@ def parse_rut(text: str) -> str:
 def parse_number(raw, decimal_sep: str) -> Decimal:
     if isinstance(raw, (int, float)):
         return Decimal(str(raw))
-    text = str(raw).strip().replace(" ", "")
+    text = re.sub(r"[\s$%]|CLP|USD|US\$", "", str(raw), flags=re.I)
+    if re.fullmatch(r"\(.+\)", text):   # (1.234): negativo en contabilidad
+        text = "-" + text[1:-1]
     if decimal_sep == ",":
         text = text.replace(".", "").replace(",", ".")
     else:
@@ -70,7 +76,7 @@ def parse_number(raw, decimal_sep: str) -> Decimal:
 
 def convert(raw, spec: dict, fmt: dict, lookups: dict):
     """Convierte un valor de la planilla según la especificación de la columna. Devuelve None si queda vacío."""
-    empty = raw is None or (isinstance(raw, str) and raw.strip() == "")
+    empty = raw is None or (isinstance(raw, str) and (raw.strip() == "" or raw.strip() in fmt.get("vacios", ())))
     if empty:
         if spec.get("opcional"):
             return None
@@ -82,9 +88,14 @@ def convert(raw, spec: dict, fmt: dict, lookups: dict):
             raise ValueError(f"valor no reconocido (se esperaba {', '.join(map(str, spec['valores']))})")
         raw = spec["valores"][key]
     if kind == "texto":
-        value = str(raw).strip()
+        value = str(int(raw)) if isinstance(raw, float) and raw.is_integer() else str(raw).strip()
+    elif kind == "codigo":
+        # El dato personal no entra a la base: se cambia por un código, el mismo en todas las tablas (P0001, P0002…)
+        key = re.sub(r"[.\s-]", "", str(raw)).casefold().lstrip("0")
+        codes = lookups.setdefault(("codigo", spec.get("grupo", "")), {})
+        value = codes.setdefault(key, f"{spec.get('prefijo', 'P')}{len(codes) + 1:04d}")
     elif kind in ("entero", "decimal"):
-        number = parse_number(raw, fmt["decimal"])
+        number = parse_number(raw, spec.get("decimal", fmt["decimal"]))
         if kind == "entero":
             if number != number.to_integral_value():
                 raise ValueError("se esperaba un entero")
@@ -100,7 +111,14 @@ def convert(raw, spec: dict, fmt: dict, lookups: dict):
         elif isinstance(raw, date):
             value = raw
         else:
-            value = datetime.strptime(str(raw).strip(), fmt["fecha"]).date()
+            value = datetime.strptime(str(raw).strip(), spec.get("formato", fmt["fecha"])).date()
+    elif kind == "fecha_hora":
+        if isinstance(raw, datetime):
+            value = raw
+        elif isinstance(raw, date):
+            value = datetime.combine(raw, clock())
+        else:
+            value = datetime.strptime(str(raw).strip(), spec.get("formato", fmt["fecha"]))
     elif kind == "mes":
         if isinstance(raw, (datetime, date)):
             value = date(raw.year, raw.month, 1)
@@ -131,42 +149,101 @@ def convert(raw, spec: dict, fmt: dict, lookups: dict):
     return value
 
 
-def read_rows(path: Path, sheet: str | None, fmt: dict):
-    """Entrega (número de fila, {encabezado: valor}) de un Excel o un CSV."""
+def header_names(cells) -> list[str]:
+    """Encabezados limpios y sin repetir: «Monto», «Monto (2)»; los que vienen en blanco, «(columna 5)»."""
+    seen, out = {}, []
+    for i, cell in enumerate(cells, start=1):
+        name = " ".join(str(cell).split()) if cell is not None else ""
+        name = name or f"(columna {i})"
+        seen[name] = seen.get(name, 0) + 1
+        out.append(name if seen[name] == 1 else f"{name} ({seen[name]})")
+    return out
+
+
+def is_empty(cell) -> bool:
+    return cell is None or (isinstance(cell, str) and not cell.strip())
+
+
+def is_total_row(row) -> bool:
+    """Fila de «Total» al final o entre medio: sumarla duplicaría las cifras."""
+    filled = [c for c in row if not is_empty(c)]
+    return bool(filled) and isinstance(filled[0], str) and bool(TOTAL_ROW.match(filled[0].strip())) \
+        and len(filled) <= len(row) / 2 + 1
+
+
+def raw_rows(path: Path, sheet: str | None, fmt: dict):
+    """Filas tal como vienen, desde la primera del archivo."""
     if path.suffix.lower() in (".xlsx", ".xlsm"):
-        wb = load_workbook(path, read_only=True, data_only=True)
-        ws = wb[sheet] if sheet else wb.active
-        rows = ws.iter_rows(values_only=True)
-        header = [str(h).strip() if h is not None else "" for h in next(rows)]
-        for i, row in enumerate(rows, start=2):
-            if all(v is None for v in row):
-                continue
-            yield i, dict(zip(header, row))
-        wb.close()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")   # avisos de openpyxl por estilos o listas desplegables
+            wb = load_workbook(path, read_only=True, data_only=True)
+            if sheet and sheet not in wb.sheetnames:
+                raise ValueError(f"no tiene la hoja «{sheet}»")
+            ws = wb[sheet] if sheet else wb.active
+            ws.reset_dimensions()             # algunos ERP escriben mal el tamaño de la hoja
+            yield from ws.iter_rows(values_only=True)
+            wb.close()
     else:
         with path.open(encoding=fmt.get("codificacion", "utf-8-sig"), newline="") as f:
-            reader = csv.reader(f, delimiter=fmt.get("separador", ";"))
-            header = [h.strip() for h in next(reader)]
-            for i, row in enumerate(reader, start=2):
-                if not any(c.strip() for c in row):
-                    continue
-                yield i, dict(zip(header, row))
+            yield from csv.reader(f, delimiter=fmt.get("separador", ";"))
+
+
+def read_rows(path: Path, sheet: str | None, fmt: dict, header_row: int = 1, skip_totals: bool = False):
+    """Entrega (número de fila, {encabezado: valor}) de un Excel o un CSV."""
+    header = None
+    for i, row in enumerate(raw_rows(path, sheet, fmt), start=1):
+        if i < header_row:
+            continue
+        if header is None:
+            header = header_names(row)
+            continue
+        row = list(row) + [None] * (len(header) - len(row))   # las celdas vacías del final pueden no venir
+        if all(is_empty(c) for c in row) or (skip_totals and is_total_row(row[:len(header)])):
+            continue
+        yield i, {**dict(zip(header, row)), SHEET_COLUMN: sheet}
+
+
+def sheets_of(path: Path, wanted) -> list:
+    """`hoja` puede ser una lista: se leen las que tenga cada archivo (el año en curso trae menos meses)."""
+    if not isinstance(wanted, list):
+        return [wanted]
+    wb = load_workbook(path, read_only=True)
+    names = wb.sheetnames
+    wb.close()
+    return [s for s in wanted if s in names]
+
+
+def guarded(rows, path: Path, sheet: str | None, errors: list):
+    """Si el archivo no se puede leer, lo anota como error en vez de cortar la revisión."""
+    try:
+        yield from rows
+    except (OSError, ValueError, KeyError, csv.Error) as e:
+        errors.append((path.name, "-", sheet or "-", "-", f"no se pudo leer: {e}"))
 
 
 def read_table(entry: dict, base: Path, fmt: dict, lookups: dict, errors: list) -> list[tuple]:
-    files = sorted(base.glob(entry["archivo"]))
-    if not files:
-        errors.append((entry["archivo"], "-", "-", "-", "no se encontró el archivo"))
+    if isinstance(entry["archivo"], list):      # nombres exactos; si es un texto, puede ser un patrón (cosecha_*.csv)
+        files = [base / name for name in entry["archivo"]]
+    else:
+        files = sorted(base.glob(entry["archivo"])) or [base / entry["archivo"]]
+    missing_files = [p.name for p in files if not p.is_file()]
+    if missing_files:
+        errors += [(name, "-", "-", "-", "no se encontró el archivo") for name in missing_files]
         return []
     cols = entry["columnas"]
+    fmt = {**fmt, **entry.get("csv", {})}
     out = []
-    for path in files:
+    for path, sheet in [(p, s) for p in files for s in sheets_of(p, entry.get("hoja"))]:
         missing_checked = False
-        for line, record in read_rows(path, entry.get("hoja"), fmt):
+        first = entry.get("fila_encabezado", 1)     # un número, o uno por hoja: {«archivo/hoja»: fila}
+        if isinstance(first, dict):
+            first = first.get(f"{path.name}/{sheet or ''}", 1)
+        rows = read_rows(path, sheet, fmt, first, entry.get("omitir_totales", False))
+        for line, record in guarded(rows, path, sheet, errors):
             if not missing_checked:
                 missing = [s["de"] for s in cols.values() if s["de"] not in record]
                 if missing:
-                    errors.append((path.name, 1, ", ".join(missing), "-", "faltan columnas en el encabezado"))
+                    errors.append((path.name, first, ", ".join(missing), "-", "faltan columnas en el encabezado"))
                     break
                 missing_checked = True
             row = []

@@ -1,0 +1,122 @@
+# Cambios de las demos sobre docker-compose.yml. Se usa desde demo/fruticola.yml y demo/censo.yml (DEMO dice cuál es);
+# las rutas parten de la raíz del repo.
+
+x-datos: &datos
+  build:
+    context: .
+    dockerfile: services/datos/Dockerfile
+  restart: "no"
+
+services:
+  # Menos memoria que en un equipo dedicado: en Windows y Mac, Docker solo dispone de una parte de la RAM.
+  db:
+    command: [postgres, -c, shared_buffers=256MB, -c, work_mem=32MB, -c, max_wal_size=2GB]
+
+  # No hacen falta en la demo: el reenvío para Linux, la consola SQL desde el equipo y los respaldos diarios.
+  ollama-proxy: {profiles: [solo-instalador]}
+  puerta-db: {profiles: [solo-instalador]}
+  mantencion: {profiles: [solo-instalador]}
+
+  # Ollama dentro de Docker, solo con «--profile ollama». Sin GPU.
+  ollama:
+    image: ollama/ollama:0.40.26
+    profiles: [ollama]
+    restart: unless-stopped
+    networks: [salida]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - ollama:/root/.ollama
+
+  # Va al Ollama de Docker si está; si no, al del equipo (demo/pasarela.sh).
+  ollama-gw:
+    command: ["-d0", "TCP-LISTEN:11434,fork,reuseaddr", "EXEC:sh /pasarela.sh"]
+    volumes:
+      - ./demo/pasarela.sh:/pasarela.sh:ro
+
+  # Corre una vez: baja los modelos, prepara los datos (los crea o los descarga del INE), los carga e indexa los documentos.
+  datos:
+    <<: *datos
+    image: don-dato/datos:demo
+    command: [python, demo/preparar.py, datos]
+    depends_on:
+      db: {condition: service_healthy}
+      ollama-gw: {condition: service_started}
+    networks: [interna, salida]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      LECTOR_USER: ${LECTOR_USER}
+      LECTOR_PASSWORD: ${LECTOR_PASSWORD}
+      RAG_USER: ${RAG_USER}
+      RAG_PASSWORD: ${RAG_PASSWORD}
+      OLLAMA_URL: http://ollama.internal:11434
+      MODELO_BASE: ${MODELO_BASE}
+      LLM_MODEL: ${LLM_MODEL}
+      EMBED_MODEL: ${EMBED_MODEL}
+      DOMINIOS: ${DOMINIOS}
+      DOMINIO_VARIANTE: ${DOMINIO_VARIANTE:-}
+      DATA_RAW_DIR: /crudos
+    volumes:
+      - modelos:/modelos
+      - crudos:/crudos   # descargas del INE; se borran al terminar
+
+  # Corre una vez, cuando ya existen todos los roles: límites y permisos finales de la base.
+  endurecer:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    restart: "no"
+    depends_on:
+      datos: {condition: service_completed_successfully}
+    networks: [interna]
+    entrypoint: [bash, /init/02-endurecer.sh]
+    environment:
+      PGHOST: db
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+      LECTOR_USER: ${LECTOR_USER}
+      OPENWEBUI_DB_PASSWORD: ${OPENWEBUI_DB_PASSWORD}
+    volumes:
+      - ./services/postgres/init:/init:ro
+
+  asistente:
+    image: don-dato/asistente:demo
+    depends_on:
+      endurecer: {condition: service_completed_successfully}
+
+  # Corre una vez: crea las áreas y los usuarios de prueba en el chat.
+  usuarios:
+    <<: *datos
+    image: don-dato/usuarios:demo   # igual a la de datos; con el mismo nombre, Docker falla al construirlas a la vez
+    command: [python, demo/preparar.py, usuarios]
+    depends_on:
+      open-webui: {condition: service_healthy}
+    networks: [interna]
+    env_file: ./demo/${DEMO}.env   # correos y claves de los usuarios de prueba
+    environment:
+      OPENWEBUI_URL: http://open-webui:8080
+      WEBUI_PORT: ${WEBUI_PORT}
+      DOMINIOS: ${DOMINIOS}
+      DOMINIO_VARIANTE: ${DOMINIO_VARIANTE:-}
+      WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL}
+      WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD}
+
+  # El chat se abre al final, cuando los usuarios ya existen.
+  puerta-web:
+    depends_on:
+      usuarios: {condition: service_completed_successfully}
+
+# Cada demo guarda lo suyo: la base, el chat y los registros. Los modelos son los mismos para las dos.
+volumes:
+  pgdata: {name: "don-dato-${DEMO}-base"}
+  openwebui: {name: "don-dato-${DEMO}-chat"}
+  registros: {name: "don-dato-${DEMO}-registros"}
+  exportaciones: {name: "don-dato-${DEMO}-exportaciones"}
+  crudos: {name: "don-dato-${DEMO}-descargas"}
+  modelos: {name: don-dato-modelos}
+  ollama: {name: don-dato-ollama}
+  respaldos: {name: don-dato-respaldos}

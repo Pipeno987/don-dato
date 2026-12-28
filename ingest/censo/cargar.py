@@ -3,12 +3,14 @@
 Pasos:
   1. Lee el diccionario del INE (xlsx).
   2. Crea las tablas viviendas, hogares y personas (tipos y comentarios desde el diccionario).
-  3. Carga los CSV con COPY desde /datos (DATA_RAW_DIR montado en el contenedor).
+  3. Carga los CSV de DATA_RAW_DIR con COPY; si solo está el zip del INE, lo lee sin descomprimirlo en disco.
   4. Pasa a NULL los códigos especiales de las variables de cantidad (-99, -66).
   5. Llaves, llaves foráneas e índices por región y comuna.
   6. Territorios, variables y catálogo (código → etiqueta, con conteo oficial).
   7. Permisos para el rol del LLM y ANALYZE.
   8. Ejecuta la validación (ingest/censo/validar.py).
+
+Los archivos los baja ingest.censo.descargar.
 
 Uso:  uv run python -m ingest.censo.cargar
 """
@@ -18,6 +20,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import psycopg
@@ -29,7 +32,6 @@ ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
 DATA_DIR = Path(os.getenv("DATA_RAW_DIR", ROOT / "data/raw"))
-CONTAINER_DATA_DIR = "/datos"  # ver docker-compose.yml
 DICTIONARY = DATA_DIR / "diccionario_variables_censo2024.xlsx"
 TABLES = ("viviendas", "hogares", "personas")  # orden de carga (por las llaves foráneas)
 READER = os.getenv("LECTOR_USER", "lector_llm")
@@ -61,9 +63,21 @@ def pg_connect() -> psycopg.Connection:
     )
 
 
+def source(table: str) -> Path | None:
+    """El CSV del INE o, si no está, su zip."""
+    return next((p for ext in ("csv", "zip") if (p := DATA_DIR / f"{table}_censo2024.{ext}").exists()), None)
+
+
+def open_csv(table: str):
+    path = source(table)
+    if path.suffix == ".zip":
+        return zipfile.ZipFile(path).open(f"{table}_censo2024.csv")   # revisa la integridad (CRC) al leerlo entero
+    return path.open("rb")
+
+
 def csv_header(table: str) -> list[str]:
-    with open(DATA_DIR / f"{table}_censo2024.csv", encoding="utf-8") as fh:
-        return fh.readline().strip().split(";")
+    with open_csv(table) as fh:
+        return fh.readline().decode("utf-8").strip().split(";")
 
 
 def sql_type(column: str) -> str:
@@ -106,11 +120,11 @@ def create_schema(conn, variables) -> None:
 
 
 def load_table(conn, table: str, variables) -> int:
-    path = f"{CONTAINER_DATA_DIR}/{table}_censo2024.csv"
-    cur = conn.execute(
-        f"COPY censo.{table} FROM {quote(path)} WITH (FORMAT csv, DELIMITER ';', HEADER true, NULL '')"
-    )
-    rows = cur.rowcount
+    with open_csv(table) as fh, conn.cursor() as cur:
+        with cur.copy(f"COPY censo.{table} FROM STDIN WITH (FORMAT csv, DELIMITER ';', HEADER true, NULL '')") as cp:
+            while block := fh.read(1 << 20):
+                cp.write(block)
+        rows = cur.rowcount
     quantity = [v.name for v in variables[table].values() if v.kind == "cantidad"]
     if quantity:
         sets = ", ".join(f"{c} = CASE WHEN {c} < 0 THEN NULL ELSE {c} END" for c in quantity)
@@ -192,10 +206,11 @@ def grant_reader(conn) -> None:
 
 
 def main() -> int:
-    for f in [DICTIONARY] + [DATA_DIR / f"{t}_censo2024.csv" for t in TABLES]:
-        if not f.exists():
-            print(f"Falta {f}. Revisa DATA_RAW_DIR en .env", file=sys.stderr)
-            return 1
+    missing = [t for t in TABLES if not source(t)] + ([] if DICTIONARY.exists() else ["diccionario"])
+    if missing:
+        print(f"Falta en {DATA_DIR}: {', '.join(missing)}. Descárgalo con: python -m ingest.censo.descargar",
+              file=sys.stderr)
+        return 1
     t_all = time.perf_counter()
     variables = read_variables(DICTIONARY)
     territories = read_territories(DICTIONARY)

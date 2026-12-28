@@ -1,0 +1,24 @@
+# Censo 2024 solo con datos y documentos del INE: es la demo con datos reales. Reemplaza estas claves de dominio.yml,
+# que además trae los 50 reclamos ficticios con que se evaluó el enmascarado de datos personales.
+
+descripcion_documentos: >
+  documentos del INE sobre el Censo 2024: metodología y definiciones (qué es un hogar, qué es la residencia
+  habitual, cómo se define el hacinamiento, qué significa cada variable) y cómo se hizo el censo
+
+grupos_documentos:
+  "*": [todos]
+
+sugerencias:
+  - ¿Cuántas personas viven en la comuna de Temuco?
+  - ¿Qué porcentaje de los hogares tiene jefatura femenina en la Región de Los Lagos?
+  - ¿Cuáles son las 10 comunas con mayor promedio de edad?
+  - ¿Cuándo se considera que una vivienda tiene hacinamiento?
+
+open_webui:
+  grupos:
+    usuarios: Personas con acceso al asistente
+  descripcion: >
+    Pregunta por cifras del Censo 2024 (responde con SQL) o por su metodología y definiciones (responde con citas).
+    Fuente: INE, Censo de Población y Vivienda 2024 (CC BY-SA 4.0).
+  usuarios_prueba:
+    - {nombre: Visita, clave: PRUEBA_VISITA, grupos: [usuarios]}

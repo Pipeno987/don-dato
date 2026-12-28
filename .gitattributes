@@ -1,0 +1,3 @@
+# Finales de línea de Linux siempre: en Windows, git los cambia a CRLF y los scripts fallan dentro de los contenedores.
+* text=auto eol=lf
+*.png binary

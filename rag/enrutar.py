@@ -26,12 +26,11 @@ PROMPT = """Clasifica la pregunta de un usuario de un sistema que tiene dos fuen
 Si la pregunta pide una definición o un procedimiento, es "documentos" aunque mencione un indicador.
 Si pide una cifra calculable con los datos, es "sql" aunque use una palabra técnica.
 Responde solo JSON: {{"ruta": "sql" | "documentos", "motivo": "<máximo 12 palabras>"}}"""
-COMPARISONS = {"censo": "territorios o grupos"}
 
 
 def prompt_for(domain) -> str:
     return PROMPT.format(data=domain.data_description, docs=domain.docs_description,
-                         comparisons=COMPARISONS.get(domain.key, "temporadas, especies, clientes o grupos"))
+                         comparisons=domain.comparisons)
 
 
 def route(question: str, domain=None) -> dict:

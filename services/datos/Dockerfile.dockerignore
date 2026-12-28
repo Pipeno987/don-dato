@@ -1,0 +1,8 @@
+.venv
+.env
+.git
+data
+docs
+eval
+**/__pycache__
+semantica/wren

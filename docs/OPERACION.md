@@ -61,6 +61,7 @@ docker compose exec db bash /docker-entrypoint-initdb.d/02-endurecer.sh
 
 **Qué no se respalda:**
 - **El censo:** se recarga desde los archivos del INE con `uv run python -m ingest.censo.cargar` (~3 min).
+- **Las tablas de la empresa** (por ejemplo, el esquema `fruticola`): se recargan desde sus planillas con `uv run python -m ingest.planillas <empresa>` (§8). Por eso **las planillas sí deben respaldarse**: la mantención no las copia.
 - **`.env`:** guárdalo en un gestor de contraseñas. Sin él no hay claves.
 
 **Comandos:**
@@ -146,3 +147,41 @@ Una corrida anterior, también recién reiniciado el equipo, dio lo mismo (3–1
 **Primera pregunta después de un rato sin uso.** Ollama descarga los modelos tras 30 minutos sin preguntas. La primera pregunta siguiente espera unos 20 s más, por recargar el 35B, y la primera de documentos unos 13 s más, por bge-m3. En el equipo de una pyme conviene dejarlos siempre cargados con `OLLAMA_KEEP_ALIVE=-1` en la configuración del servicio de Ollama.
 
 **Ollama no debe compartirse con otros programas.** Si otro programa usa el mismo modelo con otra configuración (por ejemplo, un alias con 64k de contexto), Ollama lo recarga en cada cambio (~20 s). En una prueba del 11-dic eso llevó respuestas a 132 y 174 s. En el equipo de una pyme, Ollama debe atender solo al asistente.
+
+## 8. Datos de la empresa: cómo se actualizan
+
+Las cifras de la empresa (ventas, cosecha, dólar, etc.) viven en tablas de Postgres, en el esquema del dominio (por ejemplo `fruticola`). El asistente consulta esas tablas y nunca lee las planillas directamente. Las planillas (Excel o CSV exportados del ERP) son solo la forma de **llenar** las tablas, y son la fuente de verdad:
+
+```
+ERP ──exporta──► planillas (dominios/<empresa>/carga.yml dice dónde) ──ingest.planillas──► Postgres ◄── SQL del asistente
+```
+
+> Si la empresa se preparó con `empresa.sh`, todo lo de esta sección se hace con un comando: `./empresa.sh cargar <empresa>`
+> ([`DATOS_PROPIOS.md`](DATOS_PROPIOS.md#cada-mes)). Lo que sigue explica qué pasa por dentro y cómo se hace a mano.
+
+**Cuándo se cargan.** Solo en dos casos: al instalar (`instalar.sh` corre la carga una vez) y cuando alguien la corre a mano. **Nada revisa solo si hay planillas nuevas.** Al encender el equipo o reiniciar Docker, Postgres arranca con los datos que ya tenía. Si la empresa deja planillas nuevas en la carpeta, el asistente sigue respondiendo con las antiguas hasta que alguien corra la carga.
+
+**Qué hace la carga.** Primero lee y revisa todas las planillas: formatos, rangos y RUT con dígito verificador. Si hay errores, informa el archivo, la fila, la columna y el motivo, y no toca la base. Si todo está bien, en una sola operación borra el esquema del dominio, lo vuelve a crear, carga **todas** las tablas desde cero y aplica los permisos por área. Si algo falla a mitad de camino, la base queda como estaba. No hay carga incremental: siempre se reemplaza todo. No toca nada más de la base: usuarios y conversaciones de Open WebUI, documentos del RAG y censo siguen igual. No hace falta reiniciar el asistente.
+
+**Para agregar datos**, por ejemplo días nuevos del dólar observado:
+1. Agregar las filas en la planilla, o reemplazarla por una exportación nueva del ERP, con el mismo formato (en la frutícola, `dolar.csv`: `Fecha;Dólar observado`, fecha `dd-mm-aaaa` y coma decimal).
+2. Revisar sin tocar la base:
+   ```bash
+   uv run python -m ingest.planillas fruticola --solo-validar
+   ```
+3. Cargar:
+   ```bash
+   uv run python -m ingest.planillas fruticola
+   ```
+
+Si las planillas están en otra carpeta (por ejemplo, una carpeta compartida donde las deja la empresa), se indica con `--directorio RUTA`.
+
+**No cambiar datos a mano en Postgres.** Un `INSERT` o `UPDATE` como `admin` funciona, pero se pierde en la siguiente carga. Si un dato está mal, se corrige en la planilla (o en el ERP) y se vuelve a cargar.
+
+**Agregar filas no es lo mismo que agregar una tabla.** Una tabla nueva requiere cambiar `esquema.sql`, `carga.yml`, `semantica.yml` (para que el modelo sepa usarla) y las áreas de `dominio.yml`, y luego reconstruir el asistente (`docker compose up -d --build asistente`).
+
+**Documentos.** Los documentos del dominio siguen la misma idea: se reindexan a mano con `uv run python -m rag.ingesta <empresa>`, que reemplaza solo los documentos de esa empresa.
+
+**Pendiente: recarga automática.** Lo más simple sería que el servicio `mantencion` también cargue las planillas cada noche. Antes hay que resolver dos cosas:
+- **Cómo llegan las planillas a la carpeta.** Si alguien tiene que exportarlas a mano desde el ERP, la recarga automática solo ahorra correr el comando.
+- **Cómo se entera alguien si falla.** Si una planilla nueva trae errores, la base queda con los datos anteriores, pero alguien debe saber que la carga no se hizo.

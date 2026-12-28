@@ -1,0 +1,18 @@
+# Demo de Don Dato: la frutícola, una empresa con datos ficticios, en Windows, Mac o Linux. Guía: demo/README.md
+#
+#   docker compose -f demo/fruticola.yml up -d                     con Ollama instalado en el equipo (recomendado)
+#   docker compose -f demo/fruticola.yml --profile ollama up -d    sin instalar Ollama: corre en Docker, sin GPU
+#
+# La otra demo es demo/censo.yml. Corre una a la vez, pero cada una guarda sus datos: para cambiar, basta con levantar
+# la otra. Es el mismo sistema de docker-compose.yml, con los cambios de demo/ajustes.yml y las claves públicas de
+# demo/comun.env y demo/fruticola.env. No sirve para datos propios: para eso está docs/DATOS_PROPIOS.md.
+name: don-dato-demo
+
+include:
+  - path:
+      - ../docker-compose.yml
+      - ./ajustes.yml
+    project_directory: ..
+    env_file:
+      - ./fruticola.env
+      - ./comun.env

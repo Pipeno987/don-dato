@@ -118,7 +118,7 @@ def respond(messages: list[dict], user: dict, domain: Domain) -> tuple[str, dict
     doc_groups = domain.user_doc_groups(user["groups"])
     with LOCK:
         question = standalone_question(messages)
-        r = route(question, domain)
+        r = route(question, domain) if domain.has_docs else {"ruta": "sql"}   # empresa sin documentos cargados
         if r["ruta"] == "sql":
             a = sql_path.answer(question, domain, areas)
             text = sql_path.to_markdown(a, domain)
@@ -257,8 +257,10 @@ def warm_up() -> None:
                     if d.restricted else None
                 sql_path.chat([{"role": "system", "content": sql_path.system_prompt(d.key, areas)},
                                {"role": "user", "content": "Hola"}], num_predict=20)
-                route("¿Qué dice el manual?", d)
-            buscar.reranker()
+                if d.has_docs:
+                    route("¿Qué dice el manual?", d)
+            if any(d.has_docs for d in enabled()):
+                buscar.reranker()
             log.info("Precarga lista en %.0f s", time.perf_counter() - t0)
         except Exception:  # noqa: BLE001
             log.exception("Falló la precarga (el servicio sigue; la primera pregunta será lenta)")

@@ -7,6 +7,7 @@ Fuentes del piloto (dominio censo):
   - PDF de metodología del INE (DATA_RAW_DIR/documentos)          grupos {todos}
   - Definiciones de variables del censo (censo.variables + catalogo) grupos {todos}
   - Reclamos ficticios (eval/pii/reclamos.jsonl)                   grupos {atencion_clientes}
+    (solo en el piloto: con DOMINIO_VARIANTE=solo_reales, como en la demo, no se indexan)
 
 El texto original no se guarda: solo los fragmentos ya enmascarados.
 Uso:  uv run python -m rag.ingesta            (censo: borra y recarga sus documentos; ~4 min)
@@ -24,8 +25,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pypdfium2 as pdfium
+from psycopg import sql
 
+from dominios.config import load
 from ingest.censo.cargar import pg_connect
+from ingest.censo.descargar import DOCUMENTS
 from rag import ROOT
 from rag.esquema import main as create_schema
 from rag.embeddings import embed, to_vector
@@ -67,7 +71,13 @@ def clean(text: str) -> str:
 
 def read_pdfs() -> list[Doc]:
     docs = []
-    for name, title in PDF_TITLES.items():
+    titles = {name: title for name, (title, _) in DOCUMENTS.items()} | PDF_TITLES
+    present = [name for name in titles if (DOCS_DIR / name).exists()]
+    if not present:
+        print(f"No hay documentos del INE en {DOCS_DIR}. Descárgalos con: python -m ingest.censo.descargar",
+              file=sys.stderr)
+    for name in present:
+        title = titles[name]
         pdf = pdfium.PdfDocument(DOCS_DIR / name)
         pages = [(i + 1, clean(pdf[i].get_textpage().get_text_range())) for i in range(len(pdf))]
         docs.append(Doc(name, title, "pdf", ["todos"], [(p, t) for p, t in pages if len(t) > 80]))
@@ -114,14 +124,16 @@ def read_domain_docs(domain: str) -> list[Doc]:
 
 
 def domain_public_names(domain: str) -> list[str]:
-    """Nombres de empresas, predios, naves y cuadrillas del dominio: no son datos personales."""
+    """Nombres de empresas, lugares, etc. del dominio (dominio.yml): no son datos personales."""
+    d = load(domain)
+    names = set()
     with pg_connect() as conn:
-        rows = conn.execute(f"""
-            SELECT nombre FROM {domain}.clientes UNION SELECT nombre FROM {domain}.predios
-            UNION SELECT nombre FROM {domain}.cuadrillas UNION SELECT contratista FROM {domain}.cuadrillas
-            WHERE contratista IS NOT NULL UNION SELECT DISTINCT nave FROM {domain}.embarques WHERE nave IS NOT NULL
-            UNION SELECT DISTINCT puerto_destino FROM {domain}.embarques""").fetchall()
-    return [r[0] for r in rows] + ["Frutícola Las Vertientes", "Las Vertientes"]
+        for table, columns in d.public_name_columns.items():
+            for column in columns:
+                names |= {str(r[0]) for r in conn.execute(sql.SQL(
+                    "SELECT DISTINCT {c} FROM {s}.{t} WHERE {c} IS NOT NULL").format(
+                    c=sql.Identifier(column), s=sql.Identifier(d.schema), t=sql.Identifier(table))).fetchall()}
+    return sorted(names) + list(d.public_names)
 
 
 def public_names() -> list[str]:
@@ -154,7 +166,9 @@ def main() -> int:
     t0 = time.perf_counter()
     create_schema()
     if domain == "censo":
-        docs = read_pdfs() + read_variables() + read_complaints()
+        docs = read_pdfs() + read_variables()
+        if "atencion_clientes" in load(domain).doc_groups:
+            docs += read_complaints()
         detector = Detector(public_names=public_names())
     else:
         docs = read_domain_docs(domain)

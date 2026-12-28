@@ -30,12 +30,14 @@ semantica/wren/target/
 *.swp
 .DS_Store
 
-# planillas ficticias generadas (dominios/<empresa>/generar_datos.py) y caché de documentos
-data/fruticola/
+# Todo lo de data/ se queda en el equipo: planillas, fichas de empresas, modelos y respaldos
+data/*
+!data/raw/
 
-# Modelos de Hugging Face y respaldos (rutas que fija instalar.sh dentro de data/)
-data/huggingface/
-data/respaldos/
+# Empresas propias (las crea empresa.sh): solo van en el repo las de ejemplo
+dominios/*/
+!dominios/censo/
+!dominios/fruticola/
 
 # Borrador del artículo: no va en el repo
 docs/ARTICULO_LINKEDIN.md

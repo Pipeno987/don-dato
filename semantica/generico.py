@@ -46,7 +46,7 @@ def _columns(conn, schema: str, table: str) -> list[tuple[str, str, str]]:
         ORDER BY a.attnum""", (schema, table)).fetchall()
 
 
-def schema_section(conn, domain: Domain, allowed: list[str]) -> str:
+def schema_section(conn, domain: Domain, allowed: list[str], date_ranges: bool = False) -> str:
     from psycopg import sql
 
     out = []
@@ -65,6 +65,11 @@ def schema_section(conn, domain: Domain, allowed: list[str]) -> str:
                     sql.Identifier(name), *ident, sql.Identifier(name)), (MAX_VALUES + 1,)).fetchall()
                 if len(vals) <= MAX_VALUES:
                     extra = " Valores: " + ", ".join(sorted(str(v[0]) for v in vals))
+            if date_ranges and n and (typ == "date" or typ.startswith("timestamp")):
+                first, last = conn.execute(sql.SQL("SELECT min({c})::date, max({c})::date FROM {}.{}").format(
+                    *ident, c=sql.Identifier(name))).fetchone()
+                if first:
+                    extra = f" Hay datos desde {first} hasta {last}."
             text = (note + extra).strip()
             lines.append(f"  {name} {typ}," + (f" -- {text}" if text else ""))
         lines.append(");")
@@ -87,7 +92,7 @@ def build(domain: Domain, conn, allowed: list[str]) -> str:
     if concepts:
         parts.append("\n## Conceptos")
         parts += [f"- {k}: {' '.join(c['definicion'].split())} → {c['sql']}" for k, c in concepts]
-    parts.append(f"\n# Esquema (tablas a las que tienes acceso)\n{schema_section(conn, domain, allowed)}")
+    parts.append(f"\n# Esquema (tablas a las que tienes acceso)\n{schema_section(conn, domain, allowed, bool(spec.get('rango_fechas')))}")
     metrics = [m for m in spec.get("metricas", []) if _covered(m, tables)]
     if metrics:
         parts.append("\n## Métricas aprobadas (úsalas tal cual para el cálculo; agrupa solo por lo que pide la "

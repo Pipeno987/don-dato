@@ -59,6 +59,8 @@ Consecuencias:
 
 ## 10. Modelo de la oferta base: Qwen 3.6 35B-A3B con la capa semántica en el prompt (11-dic-2026)
 
+> Desde el 27-dic-2026 el equipo de desarrollo usa Qwen 4 35B-A3B (§16). El instalador sigue con Qwen 3.6.
+
 Decidido por el responsable del proyecto a partir de la evaluación de la Fase 2 (`docs/EVAL_TEXT2SQL.md`).
 
 **Modelo: Qwen 3.6 35B-A3B (Q4_K_M), sin razonamiento ni voto.**
@@ -218,6 +220,76 @@ Decidido en la Fase 6, con la frutícola ficticia «Las Vertientes» como caso. 
 - El Excel trae exactamente lo que dice el SQL mostrado. Si el modelo agregó un `LIMIT` o agrupó, el archivo también.
 - Conceptos como «cliente frecuente» no están definidos en la capa semántica. El modelo elegiría un criterio por su cuenta, aunque se vea en el SQL.
 - Las áreas quedan fijadas al momento de la pregunta. Si a alguien le quitan un área, su enlace sigue sirviendo hasta que vence (máximo 24 horas).
+
+## 16. Qwen 4 35B-A3B en el equipo de desarrollo, con Ollama 0.40.26 y ROCm (27-dic-2026)
+
+**Qué.** Se pasó de Qwen 3.6 a Qwen 4 35B-A3B (Q4_K_M, sin razonamiento) en el equipo de desarrollo. La calidad es equivalente y responde más rápido desde el chat. El instalador sigue usando Qwen 3.6 para clientes, porque la etiqueta oficial de Ollama (`qwen4:35b-a3b`, 37 GB) no se ha probado.
+
+| Prueba | Qwen 3.6 (11 y 12-dic, Ollama 0.40.15) | Qwen 4 (27-dic, Ollama 0.40.26) |
+|---|---|---|
+| Censo, números | 27/30 | 28/30 |
+| Censo, documentos (términos clave) | 18/20 | 19/20 |
+| Chat, cifras del censo | 28/30, 12 s | 29/30, 7 s |
+| Chat, documentos del censo (fuente correcta) | 20/20, 17 s | 20/20, 22 s |
+| Frutícola, números | 47/48 | 45/48 (43/48 antes del arreglo de permisos, abajo) |
+| Frutícola, documentos (términos clave) | 15/15, 9 s | 15/15, 15 s |
+| Enrutamiento (censo + frutícola) | 48/48 | 48/48 |
+
+- **Fallos en la frutícola.** Quedan tres (t01, t02 y q03) y son de forma: un decimal de más, la lista completa en vez de la especie ganadora y un desglose por variedad sin el total. En la primera corrida fallaron además dos preguntas sin acceso.
+- **Preguntas sin acceso.** Qwen 4 a veces explica en prosa que le faltan tablas, en vez de escribir una consulta. No es una fuga, pero el usuario veía un error confuso. `asistente/sql.py` ahora responde que los datos de su área no alcanzan. Después del arreglo, las de permisos dan 4/4 en la evaluación completa.
+- **u04** es inestable: a veces cuenta la «no respuesta» (−99) como si no tuviera agua de red. Conviene reforzarlo en la capa semántica.
+
+**El modelo.** `qwen4:35b-local` se creó con el GGUF de Unsloth que ya estaba en el equipo. Viene en dos archivos que Ollama no puede usar en exFAT (necesita enlaces duros), así que se unieron con `llama-gguf-split --merge` antes de `ollama create`. Ollama 0.40.15 no lo carga (`unknown pre-tokenizer type: 'qwen4'`); la 0.40.21 es la primera que lo anuncia.
+
+**Se mantiene ROCm, con un ajuste para la RX 7600.** Con Ollama 0.40.26 y flash attention, Qwen 3.6 y Qwen 4 devolvían «33333…». Es una falla del compilador de ROCm 7.2.1 solo para el chip gfx1102 ([llama.cpp 34186](https://github.com/ggml-org/llama.cpp/issues/34186)).
+- Arreglo: `HSA_OVERRIDE_GFX_VERSION=11.0.0` en el servicio de Ollama, para usar el código del gfx1100. Los embeddings dan lo mismo, así que no hay que volver a indexar.
+- Descartados: apagar flash attention (Qwen 4 bajó a 3–20 tok/s) y Vulkan (funciona, pero la primera pregunta tarda 82 s contra 38 s).
+- No es una solución oficial de AMD. Hay que quitarlo cuando Ollama se compile con clang 23 o más nuevo.
+
+**Tope a la caché de prompts del motor.** Por omisión crece hasta 8 GB de RAM y desplaza al modelo, que se lee con mmap: después vuelve a leerse del disco.
+- Medido tras las evaluaciones: 7,7 GB de caché y 18 GB de RAM usada. Los documentos de la frutícola pasaron a 33 s.
+- Con `LLAMA_ARG_CACHE_RAM=1024`: 11 GB de RAM usada y 14 s.
+- Se eligió 2048 para guardar más áreas a la vez (cada prompt ocupa unos 300 MB). Medido en el servicio con la frutícola completa y la concurrencia: la caché se mantuvo dentro de los 2 GB, la RAM usada no pasó de 15 GB y los documentos tardan 15 s.
+
+**Alternativa descartada: servir con llama.cpp sin Ollama.** Obligaba a cambiar `asistente/`, `rag/`, la red y el instalador, sin una ventaja que lo justificara.
+
+## 17. Datos propios: una ficha en Excel en vez de archivos técnicos (28-dic-2026)
+
+**Contexto.** Agregar una empresa exigía escribir a mano cuatro archivos (YAML y SQL). Una pyme sin alguien técnico no podía.
+
+**Decisión.** `empresa.sh` lee las planillas, propone tablas, tipos, cruces y tratamiento de datos personales, y lo escribe en
+un Excel (la ficha). La persona lo corrige y el programa genera los cuatro archivos.
+
+- **Un solo repo, dos instalaciones.** La demo y los datos reales comparten el código. El instalador no deja poner una empresa
+  propia sobre la demo: sus usuarios de prueba comparten nombres de área.
+- **La propuesta sale de reglas, no del LLM.** Siempre da lo mismo, se puede probar sin modelo y no inventa columnas.
+- **Los datos personales no entran a la base.** Se omiten o se cambian por un código. Es más seguro que cargarlos y ocultar la
+  columna, que es lo que hace la frutícola.
+- **Las medidas propuestas no se usan hasta que alguien las aprueba.** Una suma que incluye documentos anulados es peor que
+  ninguna.
+- **Cada carga vuelve a analizar las planillas.** Así entran solas la hoja del mes nuevo y el archivo del año nuevo, y se avisa
+  si un título cambió o falta una columna.
+
+**Límites.** La detección de datos personales se guía por títulos y formas: puede fallar y hay que revisarla. Las medidas de la
+ficha usan una sola tabla; las que cruzan varias se escriben a mano.
+
+## 18. Dos demos separadas: datos reales o ficticios (28-dic-2026)
+
+**Contexto.** La demo traía solo la frutícola ficticia. Quien la prueba puede preferir datos reales, cuyas respuestas se
+pueden comparar con una cifra publicada.
+
+**Decisión.** Dos demos, y cada persona levanta la que quiera: `demo/censo.yml` (Censo 2024) y `demo/fruticola.yml`. El
+instalador ofrece las mismas dos.
+
+- **No se mezclan.** Cada una tiene su base, su chat y sus usuarios. Comparten el nombre del proyecto de Docker, así que levantar
+  una reemplaza a la otra sin borrar sus datos, y los modelos se descargan una sola vez.
+- **El censo de la demo trae solo material del INE.** Los 50 reclamos ficticios del piloto quedan para las evaluaciones: se
+  sacan con una variante (`dominios/censo/dominio.solo_reales.yml`), sin tocar la configuración con que se midió.
+- **Los datos se descargan del INE en cada equipo**, no van en el repo: pesan cerca de 480 MB y su licencia (CC BY-SA 4.0) es
+  distinta de la del código. Sus términos prohíben intentar identificar personas, y la guía lo dice.
+
+**Límite.** Si el INE cambia sus enlaces, la demo del censo no se puede preparar hasta actualizarlos en
+`ingest/censo/descargar.py`. La carga siempre se compara con las cifras oficiales, así que un archivo distinto no pasa en silencio.
 
 ## Preguntas abiertas
 

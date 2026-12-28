@@ -1,0 +1,18 @@
+# Demo de Don Dato: el Censo 2024 de Chile, con datos reales del INE, en Windows, Mac o Linux. Guía: demo/README.md
+#
+#   docker compose -f demo/censo.yml up -d                     con Ollama instalado en el equipo (recomendado)
+#   docker compose -f demo/censo.yml --profile ollama up -d    sin instalar Ollama: corre en Docker, sin GPU
+#
+# La otra demo es demo/fruticola.yml. Corre una a la vez, pero cada una guarda sus datos: para cambiar, basta con levantar
+# la otra. Es el mismo sistema de docker-compose.yml, con los cambios de demo/ajustes.yml y las claves públicas de
+# demo/comun.env y demo/censo.env. No sirve para datos propios: para eso está docs/DATOS_PROPIOS.md.
+name: don-dato-demo
+
+include:
+  - path:
+      - ../docker-compose.yml
+      - ./ajustes.yml
+    project_directory: ..
+    env_file:
+      - ./censo.env
+      - ./comun.env

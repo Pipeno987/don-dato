@@ -35,8 +35,8 @@ EXPLAIN_PROMPT = """Explicas en español, en 1 a 3 oraciones, el resultado de un
 Usa SOLO las cifras de la tabla de resultados; no inventes ni recalcules números. Escribe los números con
 punto de miles y coma decimal (18.480.432; 94,3) y di la unidad (personas, kilos, cajas, USD, pesos) cuando la
 columna la indique. Si la consulta asume algo ({example}), dilo en una frase. No repitas el SQL."""
-EXAMPLES = {"censo": 'por ejemplo, "Santiago" como comuna y no como región',
-            "generico": 'por ejemplo, qué temporada usó cuando la pregunta no la dice'}
+NOT_IN_AREA = ("No encontré lo necesario para responder esta pregunta en los datos a los que tiene acceso tu área. "
+               "Si necesitas esa información, consúltalo con el administrador.")
 NO_AREAS = ("No tienes acceso a los datos de {name}: tu usuario no está en ningún área. Pide al administrador "
             "que te agregue a la que corresponde.")
 
@@ -48,7 +48,8 @@ def reader_conn(areas: list[str] | None = None) -> psycopg.Connection:
     conn = psycopg.connect(
         host=os.getenv("POSTGRES_HOST", "localhost"), port=int(os.getenv("POSTGRES_PORT", "5432")),
         dbname=os.getenv("POSTGRES_DB", "ia_local"), user=os.getenv("LECTOR_USER", "lector_llm"),
-        password=os.environ["LECTOR_PASSWORD"], autocommit=True)
+        password=os.environ["LECTOR_PASSWORD"], autocommit=True,
+        options=f"-c timezone={os.getenv('ZONA_HORARIA', 'America/Santiago')}")  # «hoy» según la empresa, no UTC
     if areas is not None:
         conn.execute(pgsql.SQL("SET app.areas = {}").format(pgsql.Literal(",".join(areas))))
     return conn
@@ -134,8 +135,8 @@ def fmt(v) -> str:
         return "—"
     if isinstance(v, bool):
         return "sí" if v else "no"
-    if isinstance(v, int):
-        return f"{v:,}".replace(",", ".")
+    if isinstance(v, int) or (isinstance(v, Decimal) and v.is_finite() and v.as_tuple().exponent >= 0):
+        return f"{int(v):,}".replace(",", ".")   # la suma de enteros llega como Decimal sin decimales
     if isinstance(v, (float, Decimal)):
         return f"{float(v):,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return str(v)
@@ -171,6 +172,10 @@ def answer(question: str, domain: Domain | None = None, areas: list[str] | None 
         out.sql = extract_sql(reply)
         if not out.sql:
             out.error = "El modelo no devolvió una consulta SELECT válida."
+            # Con el esquema recortado por área, el modelo a veces explica en prosa que le faltan tablas.
+            if domain.restricted and not re.search(r"\bselect\b", reply, re.I):
+                out.error = NOT_IN_AREA
+                out.denied = True
             break
         denied = forbidden_tables(out.sql, domain, allowed) if domain.restricted else []
         if denied:
@@ -193,7 +198,7 @@ def answer(question: str, domain: Domain | None = None, areas: list[str] | None 
     t1 = time.perf_counter()
     out.text = chat([
         {"role": "system", "content": EXPLAIN_PROMPT.format(
-            description=domain.description, example=EXAMPLES.get(domain.context, EXAMPLES["generico"]))},
+            description=domain.description, example=domain.assumption)},
         {"role": "user", "content": f"Pregunta: {question}\n\nSQL:\n{out.sql}\n\nResultados"
                                     f"{' (primeras filas)' if len(out.rows) > SHOW_ROWS else ''}:\n"
                                     f"{table(out.columns, out.rows)}"},
@@ -207,9 +212,8 @@ def to_markdown(a: SqlAnswer, domain: Domain | None = None) -> str:
     if a.denied:
         return a.error
     if a.error:
-        hint = "en qué territorio" if domain.context == "censo" else "en qué temporada o periodo"
         body = (f"No pude responder esta pregunta con los datos: {a.error}\n\n"
-                f"Prueba a reformularla con más detalle (qué se cuenta y {hint}).")
+                f"Prueba a reformularla con más detalle (qué se cuenta y {domain.rephrase_hint}).")
         if a.sql:
             body += f"\n\n<details>\n<summary>Último SQL intentado</summary>\n\n```sql\n{a.sql}\n```\n</details>"
         return body

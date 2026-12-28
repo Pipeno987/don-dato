@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba instalar.sh en una máquina virtual limpia (Debian 13 genericcloud, qemu + KVM, sin GPU).
+# Prueba instalar.sh en una máquina virtual limpia (Debian 13 o Ubuntu 24.04, qemu + KVM, sin GPU).
 #
 # Copia a la VM por ssh, como si vinieran en un disco USB, una copia del repositorio sin .env, datos ni resultados
 # y solo los modelos que usa la prueba (los de Ollama y de Hugging Face del equipo, para no descargarlos de nuevo).
@@ -9,28 +9,31 @@
 # Uso:  scripts/probar_instalador_vm.sh preparar     # disco, semilla cloud-init y copia del repo
 #       scripts/probar_instalador_vm.sh arrancar     # arranca la VM en segundo plano (ssh en localhost:2222)
 #       scripts/probar_instalador_vm.sh copiar       # repo y modelos a ~/usb dentro de la VM (~11 GB)
-#       scripts/probar_instalador_vm.sh instalar     # corre el instalador dentro (fruticola, demo, qwen3.5:9b)
+#       scripts/probar_instalador_vm.sh instalar     # corre el instalador dentro (DOMINIO=fruticola o censo; qwen3.5:9b)
+#       scripts/probar_instalador_vm.sh clonar       # como alguien de afuera: git clone y todo descargado de internet
+#       scripts/probar_instalador_vm.sh empresa      # datos propios: prepara una ferretería ficticia y la instala (tras copiar)
 #       scripts/probar_instalador_vm.sh ssh [cmd]    # entra a la VM
 #       scripts/probar_instalador_vm.sh apagar
 #
-# Variables: VM_DIR (~/vm/ia-local-pymes-prueba), VM_RAM (12G), VM_CPUS (8), MODELOS (de OLLAMA_MODELS o
-# /usr/share/ollama/.ollama/models), HF (HF_HOME del .env).
+# Variables: VM_DIR (~/vm/ia-local-pymes-prueba), VM_RAM (16G), VM_CPUS (8), MODELOS (de OLLAMA_MODELS o
+# /usr/share/ollama/.ollama/models), HF (HF_HOME del .env), IMG (imagen cloud, p. ej. la de Ubuntu 24.04) y KEY
+# (llave ssh; en un disco Linux, porque exFAT no guarda permisos).
 
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 VM_DIR=${VM_DIR:-$HOME/vm/ia-local-pymes-prueba}
-VM_RAM=${VM_RAM:-12G}; VM_CPUS=${VM_CPUS:-8}
-IMG=$VM_DIR/debian-13-genericcloud-amd64.qcow2
+VM_RAM=${VM_RAM:-16G}; VM_CPUS=${VM_CPUS:-8}
+IMG=${IMG:-$VM_DIR/debian-13-genericcloud-amd64.qcow2}
 DISK=$VM_DIR/disco.qcow2
-KEY=$VM_DIR/llave
+KEY=${KEY:-$VM_DIR/llave}
 MODELOS=${MODELOS:-$(systemctl show ollama -p Environment --value | tr ' ' '\n' | sed -n 's/^OLLAMA_MODELS=//p')}
 MODELOS=${MODELOS:-/usr/share/ollama/.ollama/models}
-HF=${HF:-$(sed -n 's/^HF_HOME=//p' "$REPO/.env")}
+HF=${HF:-$(sed -n 's/^HF_HOME=//p' "$REPO/.env" 2>/dev/null || true)}
 SSH=(ssh -i "$KEY" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR prueba@localhost)
 
 case ${1:-} in
 preparar)
-  [[ -f $IMG ]] || { echo "Falta $IMG (descargar de cloud.debian.org y verificar SHA512SUMS)"; exit 1; }
+  [[ -f $IMG ]] || { echo "Falta $IMG (descargar de cloud.debian.org o cloud-images.ubuntu.com y verificar la suma)"; exit 1; }
   qemu-img create -q -f qcow2 -b "$IMG" -F qcow2 "$DISK" 80G
   [[ -f $KEY ]] || ssh-keygen -q -t ed25519 -N "" -f "$KEY"
   mkdir -p "$VM_DIR/repo"
@@ -72,11 +75,26 @@ copiar)
       hub/models--microsoft--mdeberta-v3-base | "${SSH[@]}" 'tar -C ~/usb/hf -xf -'
   "${SSH[@]}" 'du -sh ~/usb/* ~/ia-local-pymes' ;;
 instalar)
-  "${SSH[@]}" 'cd ~/ia-local-pymes && ./instalar.sh --dominio fruticola --demo --modelos ~/usb/ollama --hf ~/usb/hf --modelo qwen3.5:9b --si' ;;
+  "${SSH[@]}" "cd ~/ia-local-pymes && ./instalar.sh --dominio ${DOMINIO:-fruticola} --demo --modelos ~/usb/ollama --hf ~/usb/hf --modelo qwen3.5:9b --si" ;;
+clonar)
+  # el commit actual más los cambios sin guardar y los archivos nuevos (no los ignorados)
+  rm -rf "$VM_DIR/origen"; git clone -q --no-hardlinks "$REPO" "$VM_DIR/origen"
+  (cd "$REPO" && git ls-files -zco --exclude-standard | tar --null -T - -cf -) | tar -C "$VM_DIR/origen" -xf -
+  git -C "$VM_DIR/origen" add -A; git -C "$VM_DIR/origen" -c user.name=prueba -c user.email=prueba@example.com commit -qam prueba || true
+  tar -C "$VM_DIR" -cf - origen | "${SSH[@]}" 'tar -C ~ -xf -; command -v git >/dev/null || { sudo apt-get update -q; sudo apt-get install -y -q git; }'
+  "${SSH[@]}" 'git clone -q ~/origen ~/don-dato && cd ~/don-dato && ./instalar.sh --dominio fruticola --demo --si' ;;
+empresa)
+  # como alguien con sus propias planillas: empresa.sh antes de instalar nada, y después el instalador sin --demo
+  "${SSH[@]}" 'cd ~/ia-local-pymes && command -v curl >/dev/null || sudo apt-get install -y -q curl
+    cd ~/ia-local-pymes && (echo s | ./empresa.sh crear "Pérez & Hijos") && rm -r data/perez_hijos &&
+    PATH=$HOME/.local/bin:$PATH uv run -q --no-project --python 3.12 --with openpyxl --with pyyaml --with python-dotenv \
+      --with "psycopg[binary]" python scripts/probar_empresa.py --dejar &&
+    ./empresa.sh revisar ferreteria_de_prueba &&
+    ./instalar.sh --dominio ferreteria_de_prueba --modelos ~/usb/ollama --hf ~/usb/hf --modelo qwen3.5:9b --si' ;;
 ssh)
   shift; "${SSH[@]}" "$@" ;;
 apagar)
   "${SSH[@]}" 'sudo poweroff' 2>/dev/null || true
   sleep 5; [[ -f $VM_DIR/qemu.pid ]] && kill "$(cat "$VM_DIR/qemu.pid")" 2>/dev/null || true ;;
-*) sed -n '2,15p' "$0"; exit 2 ;;
+*) sed -n '2,20p' "$0"; exit 2 ;;
 esac

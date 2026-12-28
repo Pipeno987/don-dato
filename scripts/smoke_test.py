@@ -3,7 +3,7 @@
 Verifica, en orden:
   1. Conexión a PostgreSQL y extensión pgvector.
   2. Que el rol del LLM puede leer pero no escribir.
-  3. Que un contenedor llega a Ollama del host (vía ollama-proxy).
+  3. Que un contenedor llega a Ollama del host (vía ollama-gw).
   4. Un embedding de bge-m3 guardado y buscado en pgvector.
   5. Una respuesta del LLM.
 
@@ -125,8 +125,8 @@ def check_reader_role():
 def check_container_to_ollama():
     # Usa bash dentro del contenedor de Postgres (no trae curl): GET /api/version por /dev/tcp.
     script = (
-        "exec 3<>/dev/tcp/host.docker.internal/11434 && "
-        "printf 'GET /api/version HTTP/1.0\\r\\nHost: host.docker.internal\\r\\n\\r\\n' >&3 && "
+        "exec 3<>/dev/tcp/ollama.internal/11434 && "
+        "printf 'GET /api/version HTTP/1.0\\r\\nHost: ollama.internal\\r\\n\\r\\n' >&3 && "
         "cat <&3"
     )
     out = subprocess.run(
@@ -139,7 +139,7 @@ def check_container_to_ollama():
             "¿Permite el firewall (ufw) el puerto 11434 desde las redes de Docker? (ver docs/BITACORA.md)"
         )
     body = out.stdout.split("\n\n", 1)[-1].strip()  # text=True normaliza \r\n a \n
-    return f"db → host.docker.internal:11434 responde {body}"
+    return f"db → ollama.internal:11434 responde {body}"
 
 
 @step("4. Embedding bge-m3 guardado y buscado en pgvector")

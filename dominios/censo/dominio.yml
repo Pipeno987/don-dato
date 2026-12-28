@@ -7,6 +7,9 @@ modelo_id: asistente-censo
 modelo_nombre: Asistente Censo 2024
 contexto: censo
 fuente: Censo 2024, base del INE
+comparaciones: territorios o grupos
+ejemplo_supuesto: por ejemplo, "Santiago" como comuna y no como región
+pista_reformular: en qué territorio
 descripcion: >
   Censo de Población y Vivienda 2024 de Chile (INE).
 descripcion_datos: >

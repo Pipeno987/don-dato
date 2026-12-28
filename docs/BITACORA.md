@@ -383,7 +383,7 @@ Caso: **Frutícola Las Vertientes**, una exportadora ficticia del Maule (cereza,
   - Cada grupo de Open WebUI ve solo sus tablas, por seguridad por fila en PostgreSQL. RUT y nombres de trabajadores quedan fuera del alcance del modelo.
   - Ve también solo sus documentos.
 - **Capa semántica de la frutícola** (`dominios/fruticola/semantica.yml`): convenciones (temporada julio–junio, monedas, cajas por especie), conceptos y ~22 métricas aprobadas. El prompt se arma solo con las tablas del área y sus valores (`semantica/generico.py`).
-- **Carga desde planillas** del ERP: `ingest/planillas.py` con `carga.yml`, que valida antes de cargar. 15 tablas, ~210.000 filas.
+- **Carga desde planillas** del ERP: `ingest/planillas.py` con `carga.yml`, que valida antes de cargar. 18 tablas, ~176.000 filas.
 - **133 documentos ficticios** generados con el LLM local: 60 reclamos de importadores, 30 informes de calidad, 3 manuales, 20 contratos y 20 correos y actas. Llevan 435 datos personales marcados para auditar el enmascarado. El generador se retoma donde quedó y convierte en marcadores los datos que el modelo inventa.
 - **Evaluación por empresa** (`eval/dominio.py`): números por área, permisos, documentos, fugas de datos personales y enrutamiento.
 - **`instalar.sh`** y **`scripts/probar_instalador_vm.sh`** (Debian 13 en qemu, 16 GB, sin GPU).
@@ -416,7 +416,7 @@ Caso: **Frutícola Las Vertientes**, una exportadora ficticia del Maule (cereza,
 - 8–10 s por respuesta.
 
 **Instalador en una VM limpia** (Debian 13 genericcloud, 16 GB, 8 hilos, sin GPU, qwen3.5:9b):
-- Revisión del equipo, Docker, Ollama, modelos copiados «desde un disco», `.env` con claves aleatorias, servicios, datos de demostración (210.000 filas y 133 documentos indexados) y usuarios de Open WebUI.
+- Revisión del equipo, Docker, Ollama, modelos copiados «desde un disco», `.env` con claves aleatorias, servicios, datos de demostración (176.000 filas y 133 documentos indexados) y usuarios de Open WebUI.
 - Repetido 4 veces: cada vez salta lo que ya está.
 - Por el chat de la VM:
   - campo pregunta los kilos de cereza 2025-26 y recibe 785.735,1, igual que en el equipo de desarrollo (6 min sin GPU);
@@ -475,3 +475,193 @@ Con el usuario comercial de la frutícola, por la puerta web, como un navegador:
 - No se corrió `eval.chat` completo (~15 min) después del cambio de puerta.
 - Definir «cliente frecuente» (y conceptos parecidos) en la capa semántica de cada empresa.
 
+## Cambio de modelo · Qwen 4 35B-A3B y Ollama 0.40.26 (26 y 27-dic-2026)
+
+Pregunta: Qwen 4 35B-A3B ya corría en el equipo con llama.cpp; ¿conviene usarlo en el sistema? Primero se recomendó esperar, porque Ollama 0.40.15 no lo cargaba. Se decidió cambiar igual y actualizar Ollama. Motivos y tabla en DECISIONES §16.
+
+### Qué se hizo
+
+- Evaluación previa con llama-server y un adaptador temporal (no quedó en el repo).
+- Ollama 0.40.15 → 0.40.26 con el script oficial. No se actualiza con `apt`, porque no viene de un repositorio de Debian.
+- **La actualización rompió el asistente:** con ROCm, los modelos devolvían «33333…». Se encontró la causa y se arregló con `HSA_OVERRIDE_GFX_VERSION=11.0.0`.
+- Qwen 4 importado como `qwen4:35b-local`; `LLM_MODEL` cambiado en `.env` y asistente reconstruido.
+- `asistente/sql.py`: mensaje claro cuando los datos del área no alcanzan.
+- `instalar.sh`: tope de la caché de prompts, ajuste automático para la RX 7600 y contexto de 32k para cualquier modelo de 35B.
+
+### Resultados
+
+- Chat, de punta a punta: cifras 29/30 (7 s), documentos 20/20 con la fuente correcta (22 s), permisos 4/4 y acceso directo bloqueado. Corridas `chat-20261227-133253` y `chat-20261227-133702`.
+- Censo: `20261227-125216-q4-rocm-gfx1100` y `rag-20261227-125516`.
+- Frutícola: `fruticola-20261227-130252` y `fruticola-20261227-131107` (sin tope de caché); `fruticola-20261227-233542` (con el tope de 2 GB): números 45/48 (8 s), documentos 15/15 (15 s), permisos 4/4 y 5/5, 0 fugas, enrutamiento 20/20.
+- Espera con el tope de 2 GB (una ronda por caso; entre paréntesis, Qwen 3.6 en la Fase 5):
+
+| Personas a la vez | Cifras | Cifras + documentos |
+|---|---|---|
+| 1 | 3 s (3) | 5 s (7) |
+| 2 | 7 y 12 s (8 y 14) | 20 y 24 s (4 y 17) |
+| 3 | 5, 10 y 15 s (3, 11 y 18) | 7, 21 y 26 s (5, 13 y 26) |
+
+### Hallazgos
+
+- **Caché de prompts:** llegó a 7,7 GB de RAM. Es una causa probable de la inestabilidad que se notaba con Qwen 3.6, aunque no se midió con ese modelo.
+- **Actualizar Ollama puede romper el sistema.** Después de cada actualización hay que correr al menos `eval.text2sql` y el enrutamiento: el prompt largo del censo funcionaba y el corto del enrutador no.
+- `eval.rag` marca 64 posibles direcciones sin tapar en los documentos del censo. Son falsos positivos («Censo 1992, Censo», «En 2024, Hualpén»); convendría afinar la regla. Los 177 datos personales de los reclamos dan 0 fugas.
+
+### Pendiente
+
+- Probar `instalar.sh` en la VM con los cambios, y la etiqueta oficial `qwen4:35b-a3b` antes de ofrecerla a clientes.
+- Reforzar en la capa semántica la «no respuesta» (−99) del agua (u04).
+
+## Revisión · Clonar e instalar desde cero (28-dic-2026)
+
+Pregunta: si alguien clona el repo público, ¿llega a usar el chat? Se probó con `scripts/probar_instalador_vm.sh clonar`: máquina limpia, `git clone`, `./instalar.sh --dominio fruticola --demo` y todo descargado de internet.
+
+### Qué se corrigió
+
+- **Ubuntu 24.04:** el instalador pedía `docker-compose`, que ahí es la versión 1, sin el comando `docker compose`. Ahora usa `docker-compose-v2` si existe.
+- **Descarga:** bajaba 3,4 GB de pesos de mdeberta que GLiNER no usa. Ahora baja solo su configuración y tokenizador (4 MB).
+- **Límites de `rag_lector`:** ese rol se crea al indexar, después del endurecimiento de la base, y quedaba sin el tope de conexiones. El instalador repite el endurecimiento al final.
+- **Avisos antes de descargar:** puertos ocupados (`WEBUI_PORT`, `POSTGRES_PORT`), falta de systemd, uso como root y espacio en disco según el modelo (50 o 35 GB).
+- **Chat:** el título y el modelo elegido al entrar corresponden a la empresa instalada (`WEBUI_NOMBRE`, `WEBUI_MODELO`); antes eran siempre los del censo.
+- **`smoke_test.py`:** el paso 3 fallaba desde que se cerró la red (Fase 5), porque usaba `host.docker.internal`. Ahora usa `ollama.internal`.
+- **`rag.ingesta`:** si falta un PDF del censo, avisa y sigue.
+- Al terminar, el instalador muestra los usuarios de prueba y cómo ver sus claves.
+
+### Resultados
+
+Dos VM sin GPU, con 15 GB de RAM, 8 hilos y qwen3.5:9b (Ollama 0.40.26):
+
+| | Ubuntu 24.04 | Debian 13 |
+|---|---|---|
+| Clonar e instalar, con descarga (~100 MB/s) | 10 min | 9 min |
+| Disco usado al final, con el sistema | 23 GB | 20 GB |
+| Campo: kilos de cereza 2025-26 | 785.735,1 (338 s) | 785.735,1 (349 s) |
+| Campo: retorno FOB | sin acceso (50 s) | sin acceso (59 s) |
+| Calidad: enfriado de la cereza | correcto, cita el manual (55 s) | correcto, cita el manual (55 s) |
+| Prueba rápida | 5/5 | 5/5 |
+
+En Ubuntu se corrió el instalador por segunda vez: terminó bien y saltó lo que ya estaba.
+
+### Pendiente
+
+- Probar el instalador con GPU (AMD y NVIDIA) y con el modelo grande. El ajuste para la RX 7600 está en el instalador, pero solo se ha usado en el equipo de desarrollo.
+- WSL2 no se ha probado.
+- No se encontró un enlace directo vigente al diccionario de variables del INE, que hace falta para cargar el censo.
+
+## Demo con Docker para cualquier sistema (28-dic-2026)
+
+Pedido: que alguien pueda probar el proyecto sin tener Debian o Ubuntu. Quedó en `demo/`: `docker compose -f demo/compose.yml up -d` levanta la frutícola ficticia con el modelo chico.
+
+### Cómo se armó
+
+- **Reutiliza `docker-compose.yml`** con los cambios de `demo/ajustes.yml`. Tiene otro nombre de proyecto (`don-dato-demo`), así que no toca los volúmenes de una instalación normal.
+- **La preparación corre dentro de Docker** (`demo/preparar.py`): baja los modelos, crea y carga los datos, indexa y crea los usuarios. No hace falta Python ni uv en el equipo.
+- **Ollama va en el equipo**, para usar su tarjeta de video. Con `--profile ollama` corre en Docker, sin GPU.
+- **Claves públicas a propósito** (`demo/demo.env`): datos ficticios y chat solo en 127.0.0.1. No sirve para datos reales.
+- **Modelo propio `don-dato`:** es `qwen3.5:9b` con contexto de 16.384 tokens. Un Ollama recién instalado usa 4.096 en equipos chicos y rechaza el prompt del asistente.
+- **`.gitattributes`** fija los finales de línea de Linux: en Windows, Git los cambia y los scripts fallan dentro de los contenedores.
+
+### Resultados (VM Ubuntu 24.04, 15 GB de RAM, sin GPU)
+
+| | Ollama en el equipo | Ollama en Docker |
+|---|---|---|
+| Primera vez, con descarga (~100 MB/s) | unos 7 min, con las imágenes ya construidas | 6 min 38 s, con las imágenes ya construidas |
+| Volver a levantarla | 8 s | — |
+| Campo: kilos de cereza 2025-26 | 785.735,1 (310 s) | 785.735,1 (323 s) |
+| Campo: retorno FOB | sin acceso (49 s) | sin acceso (49 s) |
+| Calidad: enfriado de la cereza | correcto, cita el manual (55 s) | correcto, cita el manual (56 s) |
+
+- **Memoria con Ollama en Docker:** 9,5 GB Ollama, 2,4 GB el asistente y 0,5 GB el resto.
+- **Red:** el asistente no llega a internet ni al equipo, y solo se publica el puerto 3000 en 127.0.0.1.
+- **ARM (Mac con chip M), emulado:** las dos imágenes propias se construyen y ejecutan; las demás existen para ARM. No se probó el sistema completo.
+
+### Fallas que encontró la prueba
+
+- Dos servicios construían la misma imagen a la vez y Docker se detenía. Ahora cada uno tiene su nombre.
+- Si se partía sin Ollama y después se agregaba `--profile ollama`, como sugiere el propio aviso, la pasarela seguía buscando el del equipo. Ahora decide en cada conexión (`demo/pasarela.sh`).
+
+### Pendiente
+
+- **Probarla en un Windows y en un Mac reales**, antes de anunciarla como compatible.
+- Publicar las imágenes ya construidas (por ejemplo, en GitHub) evitaría construirlas en cada equipo.
+
+## Datos propios: `empresa.sh` (28-dic-2026)
+
+**Qué se hizo.** Un camino para que una empresa use sus propias planillas sin escribir archivos técnicos. `empresa.sh` las
+analiza, escribe una ficha en Excel para corregir y con ella genera la configuración. El porqué está en DECISIONES §17; la guía,
+en [`DATOS_PROPIOS.md`](DATOS_PROPIOS.md).
+
+**Partes del sistema que solo servían para la frutícola.** Con otra empresa habrían fallado:
+- La indexación de documentos consultaba tablas de la frutícola para saber qué nombres no tapar. Ahora lo dice `dominio.yml`.
+- Las instrucciones al modelo hablaban de «temporadas» y «especies» en cualquier empresa. También pasaron a `dominio.yml`.
+- Sin documentos, el asistente igual los buscaba y el respaldo diario fallaba.
+- «Hoy» se calculaba en hora UTC. Ahora usa la hora de Chile (`ZONA_HORARIA`).
+- El instalador se cortaba al repetirlo si `WEBUI_ORIGENES` tenía dos direcciones, como pide la VPN.
+
+**Pruebas.**
+
+| Prueba | Resultado |
+|---|---|
+| `scripts/probar_empresa.py`: ferretería ficticia con planillas desordenadas | todo pasa |
+| Lectura a ciegas de las planillas de la frutícola, contra su configuración hecha a mano | mismas 18 tablas; todos los cruces propuestos son correctos; 5 s |
+| Planilla de 200.000 filas | 24 s |
+| La frutícola y el censo reciben las mismas instrucciones que antes | idénticas: las evaluaciones siguen valiendo |
+| Carga e indexación de la frutícola con el código nuevo | 133 documentos, 318 fragmentos |
+| Instalación con datos propios en una VM Ubuntu 24.04 limpia (15 GB de RAM, sin GPU, Qwen 3.5 9B) | bien a la primera |
+| Carga del mes siguiente (hoja nueva, persona nueva, cambio de área) | 17 s |
+| Chat con las cuentas creadas: cifra, permiso denegado, otra área, cambio de clave | bien |
+| 8 preguntas de la ficha con Qwen 4 35B (equipo de desarrollo) | 8/8 |
+| Las mismas con Qwen 3.5 9B (VM) | 8/8 correctas |
+| Respaldo sin documentos y prueba rápida (`smoke_test.py`) | bien |
+
+En la VM, `probar` marcó 3 preguntas como «no coincide»: la carga del mes siguiente había sumado una venta de $1.000 y la
+respuesta esperada era la antigua. Las respuestas estaban bien, y sirve de ejemplo de que la comparación es exacta.
+
+**Lo que no se probó.** Planillas de una empresa real. Las de prueba salieron de la misma mano que el programa, así que
+seguro hay casos que faltan. Son 8 preguntas simples: no reemplazan una evaluación.
+
+**Pendiente.** Un cargador para PDF y Word de la empresa.
+
+## Dos demos: Censo 2024 o frutícola (28-dic-2026)
+
+**Pedido.** Que quien pruebe el proyecto elija entre datos reales y ficticios, por separado. El porqué del diseño está en
+DECISIONES §18.
+
+**Qué se hizo.**
+- `demo/censo.yml` y `demo/fruticola.yml` reemplazan a `demo/compose.yml`. Las claves comunes están en `demo/comun.env`.
+- `ingest/censo/descargar.py` baja del INE los microdatos, el diccionario y 10 documentos. El diccionario sí tiene enlace público
+  (antes no lo habíamos encontrado) y es idéntico al que usamos.
+- La carga lee los zip directamente: no hay que descomprimir 3,2 GB.
+- `./instalar.sh --dominio censo` instala lo mismo en un equipo dedicado. Una instalación atiende un solo conjunto de datos: el
+  instalador se niega a poner uno sobre otro.
+
+**Pruebas de las demos** (equipo de desarrollo, Qwen 3.5 9B con la RX 7600):
+
+| Prueba | Resultado |
+|---|---|
+| Carga del censo contra las cifras oficiales | 566/566 |
+| Preguntas desde el chat del censo | 3 de cifras y 1 de documentos correctas, 5 a 23 s |
+| Reclamos ficticios en la demo del censo | no aparecen |
+| Preguntas desde el chat de la frutícola | cifra y documento correctos; permiso denegado donde corresponde |
+| Cuenta de una demo en la otra | no entra |
+| Preparar los datos | censo 8 min 20 s · frutícola 2 min 37 s |
+| Volver a una demo ya preparada | 45 s, con sus datos intactos |
+| Disco | base del censo 7,1 GB · modelos de apoyo 3,5 GB, compartidos |
+
+**Prueba del instalador** (`./instalar.sh --dominio censo` en una VM Ubuntu 24.04 limpia, 15 GB de RAM, sin GPU, con los modelos
+copiados desde un disco): 13 min 30 s, 566/566 comprobaciones, prueba rápida y respaldo bien. Temuco: 292.518 personas, en
+337 s la primera pregunta. Hacinamiento: correcta y con sus fuentes, en 58 s. Se negó a instalar la frutícola encima.
+
+**Fallas que encontró la prueba.**
+- **La demo no encontraba Ollama aunque estuviera instalado.** El router de esta red responde «sin error» a nombres que no existen,
+  y la pasarela entendía que había un Ollama en Docker. Ahora prueba la conexión (`demo/pasarela.sh`).
+- **Una preparación cortada se daba por terminada** si alcanzó a indexar un documento. Ahora se anota en la base solo al final.
+
+**Hallazgo para el cargador de PDF y Word.** GLiNER solo revisa las primeras 384 palabras de cada fragmento. Los reclamos y los
+documentos de la frutícola no pasan de 249, así que sus resultados siguen valiendo, pero 16 fragmentos de los PDF del INE (tablas y
+gráficos) sí. Con documentos de una empresa habría que cortar los fragmentos también por cantidad de palabras; si no, un nombre
+al final de una tabla podría quedar visible. Las reglas (RUT, teléfono, correo) sí revisan todo.
+
+**Límites.** Tres notas técnicas y otros dos PDF del piloto no tienen un enlace público que hayamos encontrado: la demo usa en su
+lugar el manual de microdatos y los glosarios. No se repitieron las evaluaciones completas; el modelo y las instrucciones para
+calcular cifras del censo son los mismos.

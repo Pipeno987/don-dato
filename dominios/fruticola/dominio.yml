@@ -39,6 +39,20 @@ grupos_documentos:
 
 fuente: base de datos de Frutícola Las Vertientes
 
+# Textos que dependen del negocio
+comparaciones: temporadas, especies, clientes o grupos
+ejemplo_supuesto: por ejemplo, qué temporada usó cuando la pregunta no la dice
+pista_reformular: en qué temporada o periodo
+
+# Nombres de empresas, predios, naves y cuadrillas: parecen nombres de personas, pero no son datos personales y no
+# se tapan en los documentos.
+nombres_publicos: [Frutícola Las Vertientes, Las Vertientes]
+columnas_nombres_publicos:
+  clientes: [nombre]
+  predios: [nombre]
+  cuadrillas: [nombre, contratista]
+  embarques: [nave, puerto_destino]
+
 sugerencias:
   - ¿Qué variedad de cereza tuvo el mejor rendimiento por hectárea en 2024-25?
   - ¿Cuál fue el retorno FOB por caja de cereza en China en cada temporada?

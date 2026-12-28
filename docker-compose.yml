@@ -145,6 +145,8 @@ services:
       FORWARD_USER_INFO_HEADER_JWT_SECRET: ${FORWARD_USER_INFO_HEADER_JWT_SECRET:?definir en .env}
       # Empresas (dominios/<nombre>) que atiende el asistente; cada una es un modelo en Open WebUI
       DOMINIOS: ${DOMINIOS:-censo}
+      # Variante de esas empresas (dominios/<nombre>/dominio.<variante>.yml); vacío = la normal
+      DOMINIO_VARIANTE: ${DOMINIO_VARIANTE:-}
       RETENCION_DIAS: ${RETENCION_DIAS:-90}
       # Enlaces de descarga en Excel: cuántas horas sirven y cuántas filas trae como máximo
       EXPORT_HORAS: ${EXPORT_HORAS:-24}
@@ -176,7 +178,8 @@ services:
     volumes:
       - openwebui:/app/backend/data
     environment:
-      WEBUI_NAME: "IA local · Censo 2024"
+      # Título del chat (Open WebUI le agrega su propio nombre) y modelo que aparece elegido al entrar
+      WEBUI_NAME: ${WEBUI_NOMBRE:-IA local}
       # Orígenes permitidos (separados por «;»): el local y, si se usa, el de la VPN
       CORS_ALLOW_ORIGIN: ${WEBUI_ORIGENES:-http://localhost:3000}
       # Usuarios, grupos y conversaciones en su propia base de PostgreSQL (un solo respaldo, borrado por plazo)
@@ -205,7 +208,7 @@ services:
       ENABLE_DIRECT_CONNECTIONS: "false"
       OPENAI_API_BASE_URLS: http://asistente:8000/v1
       OPENAI_API_KEYS: ${ASISTENTE_API_KEY}
-      DEFAULT_MODELS: asistente-censo
+      DEFAULT_MODELS: ${WEBUI_MODELO:-asistente-censo}
       # Identidad firmada para el asistente (los grupos los agrega configurar.py como encabezado)
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
       FORWARD_USER_INFO_HEADER_JWT_SECRET: ${FORWARD_USER_INFO_HEADER_JWT_SECRET}

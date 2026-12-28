@@ -84,7 +84,7 @@ El porqué de cada decisión está en [`docs/DECISIONES.md`](docs/DECISIONES.md)
 Todo se midió en un equipo de escritorio (Ryzen 9 3900X, 32 GB de RAM, Radeon RX 7600 de 8 GB). Fuente:
 [`docs/BITACORA.md`](docs/BITACORA.md), con el detalle en los archivos `docs/EVAL_*.md`.
 
-**Empresa ficticia: Frutícola Las Vertientes** (exportadora del Maule, 3 temporadas, ~210.000 filas en 15 tablas y
+**Empresa ficticia: Frutícola Las Vertientes** (exportadora del Maule, 3 temporadas, ~176.000 filas en 18 tablas y
 133 documentos):
 
 | Prueba | Resultado |
@@ -114,39 +114,161 @@ conteo subió el acierto de 33 % a 90 % con el mismo modelo.
 |---|---|
 | ![Un usuario de campo pregunta por el retorno FOB y el asistente responde que su área no tiene acceso](docs/img/02-permiso-denegado.png) | ![El asistente responde a qué temperatura enfriar la cereza y cita el manual](docs/img/03-documento-con-cita.png) |
 
-## Probar la demo
+## Usarlo
 
-**Requisitos:** Debian 13, x86_64, **32 GB de RAM** y una GPU de 8 GB con ROCm o CUDA para el modelo de 35B. Con 16 GB
-de RAM y sin GPU funciona con Qwen 3.5 9B, más lento. Detalle y costos en Chile: [`docs/HARDWARE.md`](docs/HARDWARE.md).
+Hay tres caminos:
+
+| | Para qué | Datos | Dónde |
+|---|---|---|---|
+| [**Docker**](#probarlo-con-docker) | Probarlo en tu computador | A elección: Censo 2024 (reales) o frutícola (ficticios) | Windows, Mac o Linux |
+| [**`instalar.sh`**](#instalarlo-en-un-equipo-linux) | Ver cómo rinde en un equipo dedicado | Los mismos dos | Debian 13 o Ubuntu 24.04 |
+| [**`empresa.sh`**](#usarlo-con-tus-datos) | Usarlo en tu empresa | Tus planillas | Debian 13 o Ubuntu 24.04 |
+
+### Probarlo con Docker
+
+Hay dos demos, para que elijas con qué datos preguntar:
+
+- **Censo 2024, datos reales:** 18,5 millones de personas, publicados y anonimizados por el INE. Las cifras se pueden comparar
+  con las oficiales.
+- **Frutícola, datos ficticios:** una empresa inventada, con ventas, cosecha y personal. Muestra los permisos por área.
+
+Instala [Docker Desktop](https://www.docker.com/products/docker-desktop/) y [Ollama](https://ollama.com/download), abre los
+dos y baja el proyecto:
 
 ```bash
+git clone https://github.com/Pipeno987/don-dato.git
+cd don-dato
+```
+
+Levanta la que prefieras. El censo:
+
+```bash
+docker compose -f demo/censo.yml up -d
+```
+
+O la frutícola:
+
+```bash
+docker compose -f demo/fruticola.yml up -d
+```
+
+La primera vez descarga unos 15 GB. Al terminar, abre http://localhost:3000:
+
+| Demo | Usuario | Clave |
+|---|---|---|
+| Censo 2024 | `visita@censo.test` | `demo-censo` |
+| Frutícola | `gerencia@lasvertientes.test` | `demo-gerencia` |
+
+Requisitos, los otros usuarios, cómo cambiar de una a otra y problemas comunes: [`demo/README.md`](demo/README.md).
+
+La de la frutícola se probó completa en una máquina virtual Linux sin tarjeta de video, y las dos, en un equipo Linux con una
+Radeon RX 7600. Las imágenes también se construyen para ARM, la
+arquitectura de los Mac con chip M, pero **todavía no se ha probado en un Windows ni en un Mac de verdad**: si lo haces,
+cuéntame cómo te fue en un *issue*.
+
+### Instalarlo en un equipo Linux
+
+**Qué necesitas**
+
+| | Modelo grande (el de los resultados) | Modelo chico |
+|---|---|---|
+| RAM | 32 GB | 16 GB |
+| GPU | 8 GB, AMD con ROCm o NVIDIA con CUDA | la misma; sin GPU funciona, pero lento: entre 1 y 6 minutos por respuesta |
+| Disco libre | 50 GB | 35 GB |
+| Descarga | ~27 GB de modelos | ~11 GB de modelos |
+
+- **Sistema:** Linux x86_64 con Debian 13 o Ubuntu 24.04, y un usuario con `sudo`. **No corre en macOS ni directamente en
+  Windows** (para eso está la demo con Docker); WSL2 no se ha probado.
+- El instalador elige el modelo según la RAM. Detalle y costos en Chile: [`docs/HARDWARE.md`](docs/HARDWARE.md).
+
+**1. Clona e instala**
+
+```bash
+sudo apt install -y git
 git clone https://github.com/Pipeno987/don-dato.git
 cd don-dato
 ./instalar.sh --dominio fruticola --demo
 ```
 
-El instalador revisa el equipo, instala Docker y Ollama, baja el modelo que corresponde a la RAM, genera claves
+El instalador revisa el equipo y pregunta antes de instalar Docker, Ollama y uv. Después baja los modelos, genera claves
 aleatorias en `.env`, levanta los servicios, crea los datos ficticios de la frutícola, indexa los documentos y crea un
-usuario de prueba por área. La primera vez descarga unos 25 GB de modelos; después funciona sin internet.
+usuario de prueba por área. En una máquina virtual con internet rápida (~100 MB/s) tardó unos 10 minutos con el modelo
+chico; lo que más varía es la descarga. Si se corta, vuelve a correr el mismo comando: lo que ya está
+hecho se salta. Una vez instalado, funciona sin internet.
 
-Luego abre http://localhost:3000 y entra con uno de los usuarios `PRUEBA_*` de `.env` (por ejemplo, el de campo).
-Preguntas para partir:
+**Para instalar el Censo 2024 en vez de la frutícola:** `./instalar.sh --dominio censo`. Necesita 7 GB más de disco, descarga los
+datos del INE y crea un usuario, `visita@ia-local.test`. Cada instalación atiende un solo conjunto de datos.
+
+**2. Entra al chat**
+
+Abre http://localhost:3000. Hay un usuario por área, y cada uno ve solo lo suyo:
+
+| Usuario | Ve |
+|---|---|
+| `gerencia@lasvertientes.test` | todo |
+| `comercial@lasvertientes.test` | clientes, embarques, ventas y liquidaciones |
+| `campo@lasvertientes.test` | cuarteles, cosecha y costos |
+| `calidad@lasvertientes.test` | packing y control de calidad |
+| `administracion@lasvertientes.test` | personal, pagos a trato y costos |
+
+Las claves son distintas en cada instalación y quedan en `.env`:
+
+```bash
+grep '^PRUEBA_.*_PASSWORD' .env
+```
+
+**3. Pregunta**
 
 - *¿Cuántos kilos de cereza se cosecharon en la temporada 2025-26?*
-- *¿Cuál fue el retorno FOB por caja de cereza en China en cada temporada?* (el área de campo no tiene acceso)
+- *¿Cuál fue el retorno FOB por caja de cereza en China en cada temporada?* (pruébala con gerencia y después con campo,
+  que no tiene acceso)
 - *¿A qué temperatura y en cuánto tiempo hay que enfriar la cereza después de cosecharla?*
+
+**Si algo falla**
+
+| Qué pasa | Qué hacer |
+|---|---|
+| El puerto 3000 o el 5432 está ocupado | `WEBUI_PORT=3001 POSTGRES_PORT=5433 ./instalar.sh --dominio fruticola --demo` |
+| `permission denied` al usar `docker` | Cierra la sesión y vuelve a entrar: el instalador te agregó al grupo `docker` |
+| El chat no responde | `docker compose ps` y `docker compose logs asistente` |
+| Responde muy lento | `ollama ps` muestra cuánto del modelo quedó en la GPU |
+
+**Para desinstalar:** `docker compose down -v` borra los servicios y **todos sus datos**; `ollama rm <modelo>` borra cada
+modelo. Docker y Ollama quedan instalados.
 
 Antes de instalarlo en una empresa real, lee [`docs/LEY_21719.md`](docs/LEY_21719.md) y
 [`docs/OPERACION.md`](docs/OPERACION.md) (respaldos, VPN y plazos).
+
+### Usarlo con tus datos
+
+Parte de tus planillas Excel o CSV, sin programar:
+
+```bash
+./empresa.sh crear "Ferretería El Tornillo"      # y copias tus planillas en la carpeta que te indica
+./empresa.sh leer ferreteria_el_tornillo         # escribe la ficha: un Excel con lo que entendió de ellas
+./empresa.sh revisar ferreteria_el_tornillo      # después de corregirla; revisa la ficha y cada fila
+./instalar.sh --dominio ferreteria_el_tornillo   # instala, carga los datos y crea las cuentas
+./empresa.sh probar ferreteria_el_tornillo       # hace tus preguntas de prueba y compara las respuestas
+```
+
+Con la ficha se crea una base de datos en el mismo equipo, y el chat consulta esa base, no las planillas. Cuando cambien, corre
+`./empresa.sh cargar` para actualizarla.
+
+Lo importante es la ficha: ahí explicas qué es una venta, si va con IVA o qué área ve cada tabla. Los datos personales que
+detecta quedan fuera de la base o entran como un código, y tú revisas la propuesta. La guía completa está en
+[`docs/DATOS_PROPIOS.md`](docs/DATOS_PROPIOS.md).
 
 ## Límites
 
 - **Es un piloto, no un producto en uso.** Se probó con datos públicos (Censo 2024 del INE) y con una empresa
   **ficticia**. Todavía no hay un cliente real, y los números de arriba no reemplazan una prueba con los datos y las
   preguntas de una pyme de verdad.
-- **Falta un cargador para los PDF y Word de cada empresa.** Hoy la demo usa documentos generados en un formato propio.
-- **El instalador solo se probó en Debian 13** (una VM limpia sin GPU y el equipo de desarrollo con AMD). Ubuntu 24.04
-  y las GPU NVIDIA están contempladas, pero sin probar.
+- **Con datos propios, por ahora solo planillas.** Falta un cargador para los PDF y Word de cada empresa; la demo usa
+  documentos generados en un formato propio.
+- **`empresa.sh` se probó con planillas ficticias**, hechas para parecer desordenadas. Todavía no con las de una empresa real.
+- **Las demos con Docker no se han probado en Windows ni en Mac**, solo en Linux.
+- **El instalador se probó en máquinas virtuales limpias de Debian 13 y Ubuntu 24.04, sin GPU y con el modelo chico.** El
+  modelo grande solo se ha usado en el equipo de desarrollo, con una AMD RX 7600. NVIDIA está contemplada, pero sin probar.
 - **La capa semántica se ajustó con las mismas preguntas que la evalúan.** Hace falta un set nuevo antes de prometer
   cifras con otra empresa.
 - **La guía de hardware por número de usuarios es una estimación.** Con la frutícola se midió una persona a la vez.
@@ -156,6 +278,8 @@ Antes de instalarlo en una empresa real, lee [`docs/LEY_21719.md`](docs/LEY_2171
 
 ```
 instalar.sh     instalación completa en un equipo nuevo
+demo/           demos con Docker para Windows, Mac o Linux: censo.yml y fruticola.yml
+empresa/        lee las planillas de una empresa nueva y arma su configuración desde la ficha (empresa.sh)
 dominios/       una carpeta por empresa: permisos por área, capa semántica, carga y evaluación
 asistente/      servicio que decide entre SQL y documentos (API compatible con OpenAI)
 rag/            ingesta con enmascarado de datos personales, permisos, búsqueda híbrida y reranker
@@ -172,21 +296,40 @@ Plan por fases: [`docs/PLAN.md`](docs/PLAN.md) · Comparación con servicios sim
 
 ## Desarrollo
 
-Requisitos: Docker + Compose, [uv](https://docs.astral.sh/uv/) y Ollama en el host con `qwen3.6:35b` (o `qwen3.5:9b`)
-y `bge-m3`.
+Lo más simple es partir de la demo instalada: deja `.env`, los modelos y la base listos. Después:
 
 ```bash
-cp .env.example .env     # completar claves y rutas
-docker compose up -d
-uv sync
-uv run scripts/smoke_test.py
-uv run python services/open-webui/configurar.py   # grupos, usuarios de prueba y modelo en Open WebUI
+docker compose up -d --build asistente     # reconstruye el asistente tras cambiar asistente/, rag/ o dominios/
+uv run scripts/smoke_test.py               # prueba rápida: base, permisos, Ollama y embeddings
+uv run python -m eval.dominio fruticola    # evaluación por área: cifras, documentos y permisos
 ```
+
+**Agregar una empresa:** con [`empresa.sh`](docs/DATOS_PROPIOS.md), que escribe `dominios/<nombre>/`. Si prefieres hacerlo a
+mano, usa `dominios/fruticola/` como base (`dominio.yml`, `semantica.yml`, `esquema.sql` y `carga.yml`). Los cambios en
+`empresa/` se prueban con `uv run python scripts/probar_empresa.py`.
+
+**Repetir las evaluaciones del censo.** El piloto se midió con el censo y, además, 50 reclamos ficticios para probar el
+enmascarado. Con `DOMINIOS=censo` y `DOMINIO_VARIANTE=` (vacío) en `.env`:
+
+```bash
+uv run python -m ingest.censo.descargar    # microdatos, diccionario y documentos del INE (~480 MB)
+uv run python -m ingest.censo.cargar       # unos 5 GB en la base; valida contra las cifras oficiales
+uv run python -m rag.ingesta
+docker compose up -d asistente
+uv run python services/open-webui/configurar.py
+uv run python -m eval.text2sql --modelos qwen3.5:9b --contextos B
+```
+
+Las preguntas sobre documentos (`eval/rag.py`) usan también tres notas técnicas y otros dos PDF del INE para los que no encontré
+un enlace público vigente: sin ellos, algunas no se pueden responder.
 
 ## Datos
 
-- **Censo 2024:** microdatos públicos del [Instituto Nacional de Estadísticas (INE)](https://www.ine.gob.cl). No vienen
-  en el repo; `ingest/censo/` los carga y valida.
+- **Censo 2024:** microdatos públicos y anonimizados del [Instituto Nacional de Estadísticas (INE)](https://censo2024.ine.gob.cl),
+  Censo de Población y Vivienda 2024, licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). No vienen
+  en el repo: `ingest/censo/` los descarga del INE, los carga y los valida. Los
+  [términos de uso](https://www.ine.gob.cl/terminos-de-uso-y-licencia-de-datos-abiertos) prohíben intentar identificar a las
+  personas.
 - **Frutícola Las Vertientes:** empresa, cifras y documentos **inventados** (`dominios/fruticola/generar_datos.py` y
   `generar_documentos.py`). Cualquier parecido con una empresa real es coincidencia.
 - **Datos personales de prueba:** nombres, direcciones y teléfonos generados con Faker. Los RUT tienen dígito

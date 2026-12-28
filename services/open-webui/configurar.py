@@ -25,7 +25,8 @@ load_dotenv(ROOT / ".env")
 
 from dominios.config import Domain, enabled  # noqa: E402
 
-URL = f"http://localhost:{os.getenv('WEBUI_PORT', '3000')}"
+# OPENWEBUI_URL: cuando corre dentro de Docker (demo/)
+URL = os.getenv("OPENWEBUI_URL") or f"http://localhost:{os.getenv('WEBUI_PORT', '3000')}"
 CAPABILITIES = {"vision": False, "file_upload": False, "web_search": False, "image_generation": False,
                 "code_interpreter": False, "citations": False, "usage": False, "builtin_tools": False}
 
