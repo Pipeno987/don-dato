@@ -1,7 +1,8 @@
-"""Asistente para cargar los datos de una empresa propia (docs/DATOS_PROPIOS.md). Se usa con ./empresa.sh."""
+"""Asistente para cargar los datos de una empresa propia (docs/DATOS_PROPIOS.md). Se usa con empresa.sh o empresa.cmd."""
 
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -32,6 +33,31 @@ def slug(text, fallback: str = "columna", limit: int = 40) -> str:
     return s + "_" if s in SQL_WORDS or s.startswith("pg_") else s
 
 
+def command(action: str, company: str = "") -> str:
+    """El comando tal como se escribe en este equipo. escritorio/ (Windows y Mac) lo define en EMPRESA_COMANDO."""
+    prefix = os.getenv("EMPRESA_COMANDO")
+    if action == "instalar" and not prefix:
+        return f"./instalar.sh --dominio {company}"
+    return f"{prefix or './empresa.sh'} {action} {company}".rstrip()
+
+
+def shown(path: Path) -> str:
+    """La ruta como la ve la persona: dentro de Docker, el repo está en /app y no donde lo dejó (EMPRESA_CARPETA)."""
+    folder = os.getenv("EMPRESA_CARPETA", "").rstrip("/\\")
+    if not folder or not path.is_relative_to(ROOT):
+        return str(path)
+    sep = "\\" if "\\" in folder else "/"
+    return sep.join([folder, *path.relative_to(ROOT).parts])
+
+
+def protect(path: Path, mode: int) -> None:
+    """Deja el archivo solo para su dueño. Las carpetas de Windows no manejan estos permisos: ahí manda la cuenta."""
+    try:
+        path.chmod(mode)
+    except OSError:
+        pass
+
+
 class CompanyError(Exception):
     """Algo que la persona debe corregir; el mensaje se muestra tal cual."""
 
@@ -59,5 +85,5 @@ def check_company(company: str) -> str:
         known = sorted(p.parent.name for p in (ROOT / "data").glob("*/planillas") if p.parent.name != "fruticola")
         raise CompanyError(f"No existe la empresa «{company}»."
                            + (f" Las que hay: {', '.join(known)}." if known else "")
-                           + ' Para crearla: ./empresa.sh crear "Nombre de la empresa"')
+                           + f' Para crearla: {command("crear")} "Nombre de la empresa"')
     return company

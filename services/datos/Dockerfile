@@ -17,4 +17,5 @@ COPY semantica semantica
 COPY dominios dominios
 COPY rag rag
 COPY services/open-webui services/open-webui
+COPY empresa/__init__.py empresa/ollama.py empresa/
 COPY demo/preparar.py demo/

@@ -665,3 +665,39 @@ al final de una tabla podría quedar visible. Las reglas (RUT, teléfono, correo
 **Límites.** Tres notas técnicas y otros dos PDF del piloto no tienen un enlace público que hayamos encontrado: la demo usa en su
 lugar el manual de microdatos y los glosarios. No se repitieron las evaluaciones completas; el modelo y las instrucciones para
 calcular cifras del censo son los mismos.
+
+## Datos propios en Windows y Mac (28-dic-2026)
+
+**Pedido.** Que una empresa pueda usar sus propios datos en Windows y Mac, no solo la demo. El porqué del diseño está en
+DECISIONES §19.
+
+**Qué se hizo.**
+- `empresa.cmd` (Windows) y `empresa.sh` (Mac) corren los mismos comandos que en Linux, dentro de Docker. Se agregó `instalar`, que hace
+  lo de `instalar.sh`: claves al azar, modelo, carga, permisos, chat y cuentas.
+- `escritorio/` tiene la configuración de Docker y `empresa/escritorio.py`, los pasos. La parte de Ollama se comparte con la demo
+  (`empresa/ollama.py`).
+- Los mensajes muestran el comando y la ruta como se escriben en cada sistema.
+- La mantención espera las 03:00 mirando el reloj cada 5 minutos. Antes, si el equipo se suspendía, el respaldo se atrasaba esas
+  mismas horas.
+- El README explica qué modelo usa cada instalación.
+
+**Pruebas,** con la ferretería ficticia en el equipo de desarrollo (Linux, RX 7600, Qwen 3.5 9B), por el mismo camino de Docker:
+
+| Prueba | Resultado |
+|---|---|
+| Planillas desordenadas, dentro del contenedor (`scripts/probar_empresa.py`) | todo pasa, sin red |
+| Instalación completa, con el modelo y las imágenes base ya descargados | 59 s |
+| Preguntas de la ficha | 8/8, entre 1 y 5 s cada una |
+| Desde el chat, con cada cuenta | cifra correcta; sueldos rechazados para ventas |
+| Descarga en Excel | la abre quien preguntó; otra cuenta 403, sin sesión 401 |
+| Cargar un mes nuevo | 14 s; la cifra cambió en el monto agregado |
+| Salida a internet desde el chat, el asistente y la herramienta | ninguna |
+| Respaldo y restauración | bien |
+| Repetir la instalación | conserva las claves |
+| Rechazos: carpeta de OneDrive, otra empresa ya instalada, `.env` ajeno, poca RAM, ficha bloqueada, base creada con otra clave | mensaje claro en todos |
+| `empresa.cmd` en Wine, con un Docker simulado | llama a los pasos en orden, conserva las tildes y se detiene si uno falla |
+| `empresa.sh` con bash 3.2, el que trae Mac, y un Docker simulado | igual |
+
+**Límites.** Falta lo principal: un Windows y un Mac de verdad. En Wine no se pudo probar la lectura de la RAM (PowerShell) ni el
+cambio de página de códigos (`chcp`). Tampoco se midió cuánta memoria queda libre en un equipo de 16 GB, ni el corte de 48 GB para el
+modelo grande.

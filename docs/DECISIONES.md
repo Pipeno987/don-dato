@@ -291,6 +291,30 @@ instalador ofrece las mismas dos.
 **Límite.** Si el INE cambia sus enlaces, la demo del censo no se puede preparar hasta actualizarlos en
 `ingest/censo/descargar.py`. La carga siempre se compara con las cifras oficiales, así que un archivo distinto no pasa en silencio.
 
+## 19. Datos propios en Windows y Mac, con Docker (28-dic-2026)
+
+**Contexto.** Los datos propios solo se podían usar en Linux, por dos scripts: `instalar.sh` (apt, systemd, cortafuegos) y
+`empresa.sh`. El resto ya corría en Docker, también en la demo.
+
+**Decisión.** Los mismos comandos en los tres sistemas. En Windows y Mac, `empresa.cmd` y `empresa.sh` solo llaman a Docker: la lógica
+está en Python (`empresa/`), dentro de un contenedor, y es la misma que en Linux.
+
+- **Claves al azar por instalación,** en `.env`. Las de la demo son públicas.
+- **Leer planillas y revisar la ficha corre sin ninguna red** (`network_mode: none`). Al cargar, la herramienta entra a la red interna,
+  que no tiene salida; los modelos los descarga Ollama.
+- **Solo planillas.** Los modelos para documentos no se descargan (3,5 GB menos). Cuando exista el cargador de PDF habrá que
+  agregarlos.
+- **Modelo chico salvo desde 48 GB de RAM.** En Linux el grande se usa desde 32 GB, en un equipo dedicado. Aquí la memoria se comparte
+  con Docker y con lo que la persona tenga abierto. El corte de 48 GB es una estimación, no una medición.
+- **No se instala en una carpeta que se copia a la nube.** Si la ruta es de OneDrive, iCloud, Dropbox o Google Drive, el primer comando se
+  detiene. En Mac, iCloud puede copiar Documentos y Escritorio sin que la ruta lo muestre: por eso la guía pide otra carpeta.
+- **Las claves de las cuentas se muestran una vez.** Las crea un contenedor que se borra al terminar, para que no queden en los
+  registros de Docker.
+
+**Descartado:** exigir WSL2 y usar `instalar.sh` ahí. Obliga a una pyme a manejar Linux dentro de Windows, y no sirve en Mac.
+
+**Límite.** Se probó en Linux con el mismo camino de Docker. Falta un Windows y un Mac de verdad.
+
 ## Preguntas abiertas
 
 - ¿Cuántos usuarios simultáneos tiene un cliente típico? (supuesto: 1 a 5)

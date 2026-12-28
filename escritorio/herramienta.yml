@@ -1,0 +1,23 @@
+# La herramienta que prepara y carga los datos de tu empresa en Windows y Mac. La llaman empresa.cmd y empresa.sh; no hace
+# falta usarla a mano. Así, sin nada más, corre antes de instalar y sin ninguna red: solo lee planillas y escribe la ficha.
+name: don-dato-herramienta
+
+services:
+  herramienta:
+    build:
+      context: ..
+      dockerfile: services/asistente/Dockerfile
+    image: don-dato/asistente:empresa
+    profiles: [herramienta]
+    network_mode: none
+    user: "${EMPRESA_USUARIO:-0:0}"   # en Windows y Mac, Docker deja los archivos a nombre de tu cuenta
+    entrypoint: [python, -m, empresa]
+    healthcheck: {disable: true}
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      EMPRESA_COMANDO: ${EMPRESA_COMANDO:-./empresa.sh}
+      EMPRESA_CARPETA: ${EMPRESA_CARPETA:-}
+      EMPRESA_RAM_GB: ${EMPRESA_RAM_GB:-}
+      EMPRESA_PUERTO: ${WEBUI_PORT:-}
+    volumes:
+      - ..:/app

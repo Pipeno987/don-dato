@@ -1,3 +1,5 @@
 # Finales de línea de Linux siempre: en Windows, git los cambia a CRLF y los scripts fallan dentro de los contenedores.
 * text=auto eol=lf
 *.png binary
+# Los .cmd de Windows, al revés: con finales de línea de Linux, sus etiquetas (goto) pueden fallar.
+*.cmd text eol=crlf

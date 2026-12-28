@@ -78,8 +78,9 @@ while true; do
     sleep 3600
     continue
   fi
-  ahora=$(date +%s); proxima=$(date -d 'tomorrow 03:00' +%s)
+  proxima=$(date -d 'tomorrow 03:00' +%s)
   [ "$(date +%H)" -lt 3 ] && proxima=$(date -d 'today 03:00' +%s)
-  sleep $(( proxima - ahora ))
+  # de a poco y mirando el reloj: si el equipo se suspende, un solo sleep largo se atrasa esas mismas horas
+  while [ "$(date +%s)" -lt "$proxima" ]; do sleep 300; done
   pasada || log "ERROR: la mantención falló; se reintenta en una hora"
 done

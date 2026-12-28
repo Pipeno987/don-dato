@@ -9,22 +9,17 @@ Se puede repetir: lo que ya está hecho se salta.
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
-import httpx
+from empresa import ollama
+from empresa.ollama import say
 
 DOMAIN = os.environ["DOMINIOS"]
 CONTEXT = 16384  # el prompt del asistente llega a ~9.000 tokens; Ollama usa 4.096 por omisión en equipos chicos
-
-
-def say(text: str) -> None:
-    print(text, flush=True)
 
 
 def run(*args: str, **env: str) -> None:
@@ -32,55 +27,10 @@ def run(*args: str, **env: str) -> None:
 
 
 # ------------------------------------------------------------------------------------------------- Ollama
-def wait_for_ollama(c: httpx.Client) -> None:
-    for i in range(24):
-        try:
-            version = c.get("/api/version", timeout=5).raise_for_status().json()["version"]
-            say(f"Ollama {version} responde")
-            return
-        except (httpx.HTTPError, ValueError, KeyError):
-            if i == 5:
-                say("Todavía no encuentro Ollama. Si lo instalaste en este equipo, ábrelo; espero hasta 2 minutos.")
-            time.sleep(5)
-    sys.exit("No encontré Ollama. Instálalo desde https://ollama.com/download y ábrelo, o usa el que viene en "
-             "Docker agregando «--profile ollama». En Linux, revisa demo/README.md. Después repite el comando.")
-
-
-def installed(c: httpx.Client) -> set[str]:
-    return {m["name"].removesuffix(":latest") for m in c.get("/api/tags").raise_for_status().json()["models"]}
-
-
-def pull(c: httpx.Client, model: str) -> None:
-    say(f"{model}: descargando")
-    shown = {}
-    with c.stream("POST", "/api/pull", json={"model": model}, timeout=httpx.Timeout(30, read=600)) as r:
-        r.raise_for_status()
-        for line in r.iter_lines():
-            event = json.loads(line)
-            if "error" in event:
-                sys.exit(f"{model}: {event['error']}")
-            total, done = event.get("total") or 0, event.get("completed") or 0
-            if total > 50_000_000:  # solo las partes grandes, cada 10 %
-                step = done * 10 // total
-                if step > shown.get(event["digest"], 0):
-                    shown[event["digest"]] = step
-                    say(f"  {model}: {step * 10} % de {total / 1e9:.1f} GB")
-
-
 def prepare_ollama() -> None:
-    base, model, embed = os.environ["MODELO_BASE"], os.environ["LLM_MODEL"], os.environ["EMBED_MODEL"]
-    with httpx.Client(base_url=os.environ["OLLAMA_URL"], timeout=60) as c:
-        wait_for_ollama(c)
-        for m in (base, embed):
-            if m in installed(c):
-                say(f"{m}: ya está")
-            else:
-                pull(c, m)
-        # Se repite siempre: es instantáneo y así un cambio de MODELO_BASE se aplica. No duplica los pesos.
-        r = c.post("/api/create", timeout=300, json={"model": model, "from": base, "stream": False,
-                                                     "parameters": {"num_ctx": CONTEXT}})
-        r.raise_for_status()
-        say(f"{model}: listo ({base} con contexto de {CONTEXT} tokens)")
+    ollama.prepare(os.environ["OLLAMA_URL"], os.environ["MODELO_BASE"], os.environ["LLM_MODEL"], CONTEXT,
+                   others=(os.environ["EMBED_MODEL"],),
+                   hint=", o usa el que viene en Docker agregando «--profile ollama». En Linux, revisa demo/README.md.")
 
 
 # --------------------------------------------------------------------------------- modelos de apoyo y datos

@@ -70,7 +70,7 @@ $1 millón (CLP).
 
 | Capa | Elección |
 |---|---|
-| Modelo de lenguaje | **Qwen 3.6 35B-A3B** en [Ollama](https://ollama.com), sin razonamiento (Qwen 3.5 9B en equipos de 16 GB) |
+| Modelo de lenguaje | **Qwen 3.6 35B-A3B** o **Qwen 3.5 9B** en [Ollama](https://ollama.com), sin razonamiento, según la RAM ([cuál usa cada instalación](#qué-modelo-usa)) |
 | Embeddings y reranker | **bge-m3** y **bge-reranker-v2-m3** |
 | Datos personales | Reglas + **GLiNER** (`urchade/gliner_multi_pii-v1`), en CPU |
 | Base de datos | **PostgreSQL 17 + pgvector**: una sola base para las tablas y los vectores |
@@ -78,6 +78,19 @@ $1 millón (CLP).
 | Orquestación | Python 3.12 + uv, Docker Compose |
 
 El porqué de cada decisión está en [`docs/DECISIONES.md`](docs/DECISIONES.md).
+
+### Qué modelo usa
+
+| Dónde | Modelo |
+|---|---|
+| Linux con `instalar.sh`, 32 GB de RAM o más | Qwen 3.6 35B-A3B, el de los resultados de abajo |
+| Linux con `instalar.sh`, 16 GB | Qwen 3.5 9B |
+| Windows y Mac con tus datos | Qwen 3.5 9B; Qwen 3.6 35B-A3B desde 48 GB |
+| Demos con Docker | Qwen 3.5 9B |
+
+En el equipo de desarrollo se usa además **Qwen 4 35B-A3B**, con una calidad pareja a la de 3.6
+([comparación](docs/DECISIONES.md#16-qwen-4-35b-a3b-en-el-equipo-de-desarrollo-con-ollama-04026-y-rocm-27-dic-2026)). Todavía no lo
+instala: la versión que publica Ollama pesa 37 GB, contra 23 GB de 3.6, y no se ha probado.
 
 ## Resultados medidos
 
@@ -122,7 +135,7 @@ Hay tres caminos:
 |---|---|---|---|
 | [**Docker**](#probarlo-con-docker) | Probarlo en tu computador | A elección: Censo 2024 (reales) o frutícola (ficticios) | Windows, Mac o Linux |
 | [**`instalar.sh`**](#instalarlo-en-un-equipo-linux) | Ver cómo rinde en un equipo dedicado | Los mismos dos | Debian 13 o Ubuntu 24.04 |
-| [**`empresa.sh`**](#usarlo-con-tus-datos) | Usarlo en tu empresa | Tus planillas | Debian 13 o Ubuntu 24.04 |
+| [**`empresa.sh`**](#usarlo-con-tus-datos) | Usarlo en tu empresa | Tus planillas | Linux; Windows y Mac, sin probar en equipos reales |
 
 ### Probarlo con Docker
 
@@ -177,8 +190,8 @@ cuéntame cómo te fue en un *issue*.
 | Disco libre | 50 GB | 35 GB |
 | Descarga | ~27 GB de modelos | ~11 GB de modelos |
 
-- **Sistema:** Linux x86_64 con Debian 13 o Ubuntu 24.04, y un usuario con `sudo`. **No corre en macOS ni directamente en
-  Windows** (para eso está la demo con Docker); WSL2 no se ha probado.
+- **Sistema:** Linux x86_64 con Debian 13 o Ubuntu 24.04, y un usuario con `sudo`. En Windows y Mac se usa Docker: las
+  [demos](#probarlo-con-docker) o la [instalación con tus datos](#usarlo-con-tus-datos). WSL2 no se ha probado.
 - El instalador elige el modelo según la RAM. Detalle y costos en Chile: [`docs/HARDWARE.md`](docs/HARDWARE.md).
 
 **1. Clona e instala**
@@ -251,6 +264,10 @@ Parte de tus planillas Excel o CSV, sin programar:
 ./empresa.sh probar ferreteria_el_tornillo       # hace tus preguntas de prueba y compara las respuestas
 ```
 
+Eso es en Linux. En Windows y Mac necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) y
+[Ollama](https://ollama.com/download), y cambian dos cosas: se instala con `./empresa.sh instalar ferreteria_el_tornillo`, y en Windows se
+escribe `.\empresa` en vez de `./empresa.sh`.
+
 Con la ficha se crea una base de datos en el mismo equipo, y el chat consulta esa base, no las planillas. Cuando cambien, corre
 `./empresa.sh cargar` para actualizarla.
 
@@ -266,7 +283,10 @@ detecta quedan fuera de la base o entran como un código, y tú revisas la propu
 - **Con datos propios, por ahora solo planillas.** Falta un cargador para los PDF y Word de cada empresa; la demo usa
   documentos generados en un formato propio.
 - **`empresa.sh` se probó con planillas ficticias**, hechas para parecer desordenadas. Todavía no con las de una empresa real.
-- **Las demos con Docker no se han probado en Windows ni en Mac**, solo en Linux.
+- **Nada se ha probado en un Windows ni en un Mac de verdad**: ni las demos ni la instalación con tus datos. Las dos se probaron
+  con Docker en Linux.
+- **Windows y Mac son para empezar.** Para varias personas todo el día conviene un equipo Linux dedicado: el chat se cae si alguien
+  apaga o suspende el computador.
 - **El instalador se probó en máquinas virtuales limpias de Debian 13 y Ubuntu 24.04, sin GPU y con el modelo chico.** El
   modelo grande solo se ha usado en el equipo de desarrollo, con una AMD RX 7600. NVIDIA está contemplada, pero sin probar.
 - **La capa semántica se ajustó con las mismas preguntas que la evalúan.** Hace falta un set nuevo antes de prometer
@@ -279,6 +299,7 @@ detecta quedan fuera de la base o entran como un código, y tú revisas la propu
 ```
 instalar.sh     instalación completa en un equipo nuevo
 demo/           demos con Docker para Windows, Mac o Linux: censo.yml y fruticola.yml
+escritorio/     instalación con datos propios en Windows y Mac, con Docker (empresa.cmd y empresa.sh)
 empresa/        lee las planillas de una empresa nueva y arma su configuración desde la ficha (empresa.sh)
 dominios/       una carpeta por empresa: permisos por área, capa semántica, carga y evaluación
 asistente/      servicio que decide entre SQL y documentos (API compatible con OpenAI)

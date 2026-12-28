@@ -6,7 +6,7 @@ import re
 import time
 from decimal import Decimal
 
-from empresa import plain, slug
+from empresa import command, plain, slug
 from empresa.analizar import number_style
 
 
@@ -73,5 +73,5 @@ def run(company: str, questions: list[dict]) -> int:
     print(f"\n{good} coinciden · {bad} no coinciden · {unknown} sin respuesta para comparar")
     if bad:
         print("Para las que no coinciden: casi siempre falta una definición, una medida o explicar una columna en la "
-              "ficha. Corrígela y corre ./empresa.sh cargar " + company)
+              "ficha. Corrígela y corre " + command("cargar", company))
     return 1 if bad else 0

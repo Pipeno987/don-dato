@@ -1,0 +1,12 @@
+# Don Dato con los datos de tu empresa en Windows o Mac, con Docker Desktop y Ollama. Guía: docs/DATOS_PROPIOS.md
+#
+# Se instala con «empresa instalar», que revisa la ficha, crea .env con claves al azar y recién entonces levanta esto.
+# Es el mismo sistema de docker-compose.yml, con los cambios de escritorio/ajustes.yml.
+name: don-dato
+
+include:
+  - path:
+      - ../docker-compose.yml
+      - ./ajustes.yml
+    project_directory: ..
+    env_file: ../.env

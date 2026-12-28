@@ -15,7 +15,8 @@ Son tiempos en un equipo de escritorio con SSD y tarjeta de video; sin ella tard
 Corre una a la vez, y cada una guarda sus datos por separado: puedes [cambiar de una a otra](#cambiar-de-demo).
 
 > **Solo para probar.** Las claves son públicas (están en esta carpeta) y el chat se abre solo desde tu equipo. Para los datos
-> de tu empresa sigue [`docs/DATOS_PROPIOS.md`](../docs/DATOS_PROPIOS.md): esa instalación genera claves propias.
+> de tu empresa sigue [`docs/DATOS_PROPIOS.md`](../docs/DATOS_PROPIOS.md), que también es para Windows y Mac: esa instalación genera
+> claves propias.
 
 ## Qué necesitas
 

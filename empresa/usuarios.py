@@ -11,7 +11,7 @@ import secrets
 
 import httpx
 
-from empresa import CompanyError
+from empresa import CompanyError, command
 
 ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # sin letras que se confundan al dictarlas
 
@@ -35,7 +35,7 @@ def sync(users: list[dict], areas: list[str]) -> None:
         groups = {g["name"]: g["id"] for g in c.get("/api/v1/groups/").raise_for_status().json()}
         missing = [a for a in areas if a not in groups]
         if missing:
-            raise CompanyError(f"El área «{missing[0]}» todavía no existe en el chat: corre ./empresa.sh cargar")
+            raise CompanyError(f"El área «{missing[0]}» todavía no existe en el chat: corre {command('cargar')}")
         members = {a: {u["id"] for u in c.post(f"/api/v1/groups/id/{groups[a]}/users").raise_for_status().json()}
                    for a in areas}
         existing = {u["email"].lower(): u for u in c.get("/api/v1/users/all").raise_for_status().json()["users"]}

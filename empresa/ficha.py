@@ -15,7 +15,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from empresa import CompanyError, plain
+from empresa import CompanyError, command, plain, protect, shown
 from empresa.analizar import MONEY, QUANTITY, UNIT_VALUE, Table, likeness, shape
 from ingest.planillas import SHEET_COLUMN
 
@@ -38,7 +38,7 @@ respuestas.
 6. Medidas: los cálculos importantes. Solo se usan los que marques con «sí» en «¿Está bien?».
 7. Preguntas: al menos 10 preguntas cuya respuesta ya conoces, para comprobar si el asistente acierta.
 
-Guarda, cierra el archivo y corre:   ./empresa.sh revisar {company}
+Guarda, cierra el archivo y corre:   {review}
 
 Esta ficha tiene ejemplos de tus datos. No la envíes por correo ni la subas a internet."""
 
@@ -69,8 +69,11 @@ YELLOW = PatternFill("solid", fgColor="FFF8DC")
 def read(path: Path) -> dict:
     """{'Empresa': {fila: valor}, 'Tablas': [{título: valor}], …}; las filas vacías se saltan."""
     if not path.exists():
-        raise CompanyError(f"Falta la ficha {path}. Créala con ./empresa.sh leer")
-    wb = load_workbook(path, data_only=True)
+        raise CompanyError(f"Falta la ficha {shown(path)}. Créala con {command('leer')}")
+    try:
+        wb = load_workbook(path, data_only=True)
+    except OSError as e:
+        raise CompanyError(f"No pude leer {shown(path)}: ciérrala en Excel y repite el comando") from e
     out = {}
     for sheet, columns in LAYOUT.items():
         if sheet not in wb.sheetnames:
@@ -207,7 +210,7 @@ def write(path: Path, form: dict, company: str) -> None:
     ws.title = "Empezar"
     ws.column_dimensions["A"].width = 110
     ws["A1"], ws["A1"].font = "Ficha de la empresa", Font(bold=True, size=14)
-    for i, line in enumerate(START.format(company=company).splitlines(), start=3):
+    for i, line in enumerate(START.format(review=command('revisar', company)).splitlines(), start=3):
         ws.cell(i, 1, line).alignment = Alignment(wrap_text=True, vertical="top")
         if len(line) > 105:
             ws.row_dimensions[i].height = 32
@@ -252,10 +255,11 @@ def write(path: Path, form: dict, company: str) -> None:
                 letter = get_column_letter(titles.index(title) + 1)
                 rule.add(f"{letter}2:{letter}{last}")
                 ws.add_data_validation(rule)
-    if path.exists():
-        shutil.copy2(path, path.with_name("ficha.anterior.xlsx"))
     try:
+        if path.exists():
+            shutil.copyfile(path, path.with_name("ficha.anterior.xlsx"))
+            protect(path.with_name("ficha.anterior.xlsx"), 0o600)
         wb.save(path)
-    except PermissionError as e:
-        raise CompanyError(f"No pude escribir {path}: ¿la tienes abierta?") from e
-    path.chmod(0o600)
+    except OSError as e:   # con Excel abierto, Windows no deja escribirla
+        raise CompanyError(f"No pude escribir {shown(path)}: ¿la tienes abierta?") from e
+    protect(path, 0o600)

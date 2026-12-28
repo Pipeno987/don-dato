@@ -24,6 +24,11 @@
 # Sin --modelos ni --hf, los modelos se descargan de internet (unos 27 GB con el modelo grande, 11 GB con el chico). Ningún dato de la
 # empresa sale del equipo: solo se descargan programas y modelos.
 
+if [[ $(uname) != Linux ]]; then
+  echo "instalar.sh es para Linux. En Mac, con tus datos: ./empresa.sh instalar <empresa> (guía: docs/DATOS_PROPIOS.md);" >&2
+  echo "para probar las demos: demo/README.md" >&2
+  exit 2
+fi
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 REPO=$PWD

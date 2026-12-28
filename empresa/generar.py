@@ -10,7 +10,7 @@ import re
 
 import yaml
 
-from empresa import CompanyError, domain_dir, plain, slug
+from empresa import CompanyError, command, domain_dir, plain, slug
 from empresa.analizar import EMPTY_MARKS, Column, Table
 from empresa.ficha import KINDS, OPERATIONS, match, split_list, yes
 from ingest.planillas import SHEET_COLUMN
@@ -73,7 +73,7 @@ class Plan:
             row = found.get(i)
             if row is None:
                 self.errors.append(f"{t.pattern}" + (f" ({t.sheet_label})" if t.sheet_label else "")
-                                   + " no está en la ficha: corre ./empresa.sh leer " + self.company)
+                                   + f" no está en la ficha: corre {command('leer', self.company)}")
                 continue
             if not yes(row["Usar"]):
                 continue
@@ -96,7 +96,7 @@ class Plan:
         for t in self.form["Tablas"]:
             if yes(t["Usar"]) and not any(t is r for r in found.values()):
                 self.errors.append(f"Tablas: no encuentro {t['Archivo']} {t['Hoja']}".rstrip() + " en planillas/. "
-                                   f"Agrégalo o corre ./empresa.sh leer {self.company}")
+                                   f"Agrégalo o corre {command('leer', self.company)}")
         if not self.tables:
             self.errors.append("Tablas: no hay ninguna para usar")
 
@@ -110,14 +110,14 @@ class Plan:
                     and plain(r["Qué hacer"]) in ("cargar", "codigo")]
             for c in gone:
                 self.errors.append(f"Columnas: {name} ya no trae «{c}». Si le cambiaron el título, vuelve a ponerlo en la "
-                                   f"planilla; si ya no existe, corre ./empresa.sh leer {self.company}")
+                                   f"planilla; si ya no existe, corre {command('leer', self.company)}")
             for c in t.columns:
                 r = by_key.get((name, c.source))
                 where = f"Columnas: {name}, «{c.source}»"
                 if r is None and c.source == SHEET_COLUMN:
                     continue      # recién ahora hay más de una hoja; la agrega el próximo «leer»
                 if r is None:
-                    self.errors.append(f"{where} no está en la ficha: corre ./empresa.sh leer {self.company}")
+                    self.errors.append(f"{where} no está en la ficha: corre {command('leer', self.company)}")
                     continue
                 action = plain(r["Qué hacer"])
                 if action in ("no cargar", "no"):

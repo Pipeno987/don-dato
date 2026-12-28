@@ -1,0 +1,39 @@
+# Cambios sobre docker-compose.yml para Windows y Mac. Las rutas parten de la raíz del repo.
+
+services:
+  # Menos memoria que en un equipo dedicado: Docker solo dispone de una parte de la RAM.
+  db:
+    command: [postgres, -c, shared_buffers=256MB, -c, work_mem=32MB, -c, max_wal_size=2GB]
+
+  # No hacen falta: el reenvío para Linux y la consola SQL desde el equipo.
+  ollama-proxy: {profiles: [solo-instalador]}
+  puerta-db: {profiles: [solo-instalador]}
+
+  # Lee la configuración de la empresa desde la carpeta: tras una carga basta con reiniciarlo, sin reconstruir la imagen.
+  asistente:
+    image: don-dato/asistente:empresa
+    volumes:
+      - ./dominios:/app/dominios:ro
+
+  # La misma de herramienta.yml, conectada a la base, al chat y a Ollama. Tampoco tiene salida a internet.
+  herramienta:
+    extends:
+      file: ./escritorio/herramienta.yml
+      service: herramienta
+    network_mode: !reset null
+    networks: [interna]
+    depends_on:
+      db: {condition: service_healthy}
+      ollama-gw: {condition: service_started}
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      OLLAMA_URL: http://ollama.internal:11434
+      OPENWEBUI_URL: http://open-webui:8080
+
+volumes:
+  pgdata: {name: don-dato-empresa-base}
+  openwebui: {name: don-dato-empresa-chat}
+  registros: {name: don-dato-empresa-registros}
+  exportaciones: {name: don-dato-empresa-exportaciones}
+  modelos: {name: don-dato-empresa-modelos}   # vacío: los modelos de apoyo son para documentos, y aquí solo hay planillas

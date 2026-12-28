@@ -10,15 +10,23 @@
 #   ./empresa.sh usuarios ferreteria_el_tornillo  crea las cuentas de la hoja «Usuarios»
 #   ./empresa.sh probar ferreteria_el_tornillo    hace las preguntas de la ficha y compara las respuestas
 #
+# En Mac todo corre en Docker y se instala con «./empresa.sh instalar ferreteria_el_tornillo». En Windows: empresa.cmd
+#
 # Nada de esto usa internet ni envía datos; lo único que se descarga, la primera vez, son programas.
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")"
+cd "$(dirname "$0")"
+DOCKER_MODE=0; if [[ $(uname) == Darwin || -n ${DON_DATO_DOCKER:-} ]]; then DOCKER_MODE=1; fi
 export PATH=$HOME/.local/bin:$PATH
 
 case ${1:-} in
   crear|leer|revisar|cargar|usuarios|probar) [[ -n ${2:-} ]] || { echo "Falta el nombre de la empresa" >&2; exit 2; } ;;
+  instalar)
+    [[ -n ${2:-} ]] || { echo "Falta el nombre de la empresa" >&2; exit 2; }
+    if [[ $DOCKER_MODE == 0 ]]; then echo "En Linux se instala con: ./instalar.sh --dominio $2" >&2; exit 2; fi ;;
   *) sed -n '2,/^set/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2 ;;
 esac
+
+if [[ $DOCKER_MODE == 1 ]]; then exec bash escritorio/empresa.sh "$@"; fi
 
 if ! command -v uv >/dev/null; then
   echo "Falta uv, el programa que corre Python (de Astral). Se instala en ~/.local/bin, solo para tu usuario."
