@@ -16,7 +16,8 @@ dato, pregunta ni respuesta sale a un servicio en la nube.
 > PostgreSQL + pgvector, Open WebUI) with no outbound network access. Pilot results on a fictional fruit exporter:
 > 47/48 correct numeric answers, 15/15 document answers citing the right source, and 0 of 435 personal data items in
 > the index. It is a pilot built with public census data and a fictional company, not a production deployment.
-> Licensed under Apache 2.0.
+> It installs on a dedicated Linux machine, or on Windows and macOS through Docker Desktop (not yet tested on real Windows or
+> Mac hardware). Licensed under Apache 2.0.
 
 ![Una pregunta sobre cifras: el asistente responde con el número, el SQL que usó y la tabla de resultados](docs/img/01-cifra-con-sql.png)
 

@@ -2,6 +2,13 @@
 
 Cómo queda protegido el sistema, qué se guarda y por cuánto tiempo, cómo se respalda y cómo se entra desde fuera de la oficina.
 
+> **En Windows y Mac** ([`DATOS_PROPIOS.md`](DATOS_PROPIOS.md)) el sistema es el mismo, con estas diferencias:
+> - A los comandos `docker compose` de esta guía hay que agregarles el archivo: `docker compose -f escritorio/empresa.yml …`
+> - La base no se abre desde el equipo (no hay puerto 5432) ni existe `ollama-proxy`: Docker Desktop llega directo a Ollama.
+> - Los respaldos quedan en `data/respaldos/`, dentro de la carpeta del proyecto.
+> - Los permisos de archivos de Linux no rigen en Windows: `.env` y los respaldos los protegen tu cuenta de usuario y el cifrado
+>   del disco.
+
 ## 1. Red: nada puede salir a internet
 
 ```
@@ -97,8 +104,12 @@ docker compose start open-webui
 2. Apagar el envío de registros a Tailscale: `FLAGS="--no-logs-no-support"` en `/etc/default/tailscaled`.
 3. Conectar el equipo: `sudo tailscale up --operator=$USER --accept-dns=false`.
 4. Publicar el chat **solo dentro de la VPN**, con HTTPS: `tailscale serve --bg 3000`. Requiere activar MagicDNS y certificados HTTPS en el panel de Tailscale. El nombre del equipo (`equipo.tailnet.ts.net`) queda en los registros públicos de certificados, pero no los datos.
-5. Agregar el origen remoto en `.env`: `WEBUI_ORIGENES=http://localhost:3000;https://equipo.tailnet.ts.net`. Luego aplicarlo con `docker compose up -d open-webui`.
+5. Agregar el origen remoto en `.env` (entre comillas si son varios): `WEBUI_ORIGENES="http://localhost:3000;https://equipo.tailnet.ts.net"`. Luego aplicarlo con `docker compose up -d open-webui`.
 6. En el notebook o el celular de cada persona: instalar Tailscale, iniciar sesión en la misma red y abrir `https://equipo.tailnet.ts.net`.
+
+**En Windows y Mac** se usa la aplicación de Tailscale en vez de los pasos 1 a 3; los pasos 4 a 6 son iguales, con `docker compose -f
+escritorio/empresa.yml up -d open-webui` en el 5. No se ha probado, y el ajuste para no enviar registros a Tailscale se hace de otra
+forma en cada sistema: hay que revisarlo en su documentación.
 
 Para cortar el acceso: `tailscale serve reset`, o quitar el equipo desde el panel de Tailscale.
 
@@ -125,7 +136,7 @@ Open WebUI se publica con un reenvío en la IP de `wg0`, o con un proxy con HTTP
 |---|---|
 | Open WebUI | `OFFLINE_MODE`, sin comunidad, búsqueda web ni revisión de versiones; telemetría apagada en la imagen. **Además, sin salida de red** |
 | Asistente, PostgreSQL, mantención | Sin salida de red. Hugging Face con `HF_HUB_OFFLINE=1` |
-| Ollama | `OLLAMA_NO_CLOUD=1`: sin modelos remotos ni búsqueda web. En Linux no se actualiza solo |
+| Ollama | `OLLAMA_NO_CLOUD=1`: sin modelos remotos ni búsqueda web. En Linux no se actualiza solo. En Windows y Mac lo tiene que apagar la persona ([cómo](DATOS_PROPIOS.md#0-prepara-el-equipo)) |
 | Tailscale | `--no-logs-no-support`: no sube registros |
 | DBeaver | Estadísticas de uso apagadas; actualizaciones desactivadas en la versión Flatpak |
 | uv / PyPI | Solo descarga al instalar dependencias (`uv sync`), nunca en ejecución |

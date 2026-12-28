@@ -2,6 +2,10 @@
 
 Para el modelo actual (Qwen3.6 35B-A3B, sin razonamiento) y el resto del sistema (Postgres, Open WebUI, asistente, reranker y GLiNER en CPU). Las mediciones son del equipo de desarrollo (Ryzen 9 3900X, 32 GB DDR4, RX 7600); lo que no se midió se indica.
 
+> **¿Windows o Mac?** Todo lo que sigue es para un equipo Linux dedicado, que es donde se midió. En Windows y Mac se instala el modelo
+> chico (Qwen 3.5 9B), salvo desde 48 GB de RAM, porque la memoria se comparte con Docker y con los demás programas. Qué necesitas:
+> [`DATOS_PROPIOS.md`](DATOS_PROPIOS.md#0-prepara-el-equipo). No hay mediciones de velocidad en esos equipos.
+
 ## Qué limita a cada componente
 
 - **El modelo no cabe en una GPU de 8 GB.** Pesa 22 GB: parte queda en la RAM y la calcula el procesador en cada token. La velocidad de generación depende del **ancho de banda de la memoria**, no de los núcleos (BITACORA, "Exploración · ¿Un VPS solo con CPU?": de 8 a 12 hilos no cambia).

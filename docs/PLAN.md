@@ -83,3 +83,5 @@ Detalle en `docs/OPERACION.md` y DECISIONES §13.
 - [x] Script de instalación del "equipo" (de máquina limpia a funcionando).
 - [x] Guía de dimensionamiento de hardware según usuarios.
 - [x] Checklist de Ley 21.719 para la implementación (base legal, encargo de tratamiento, retención).
+- [x] Datos propios desde planillas, sin escribir código (`empresa.sh`, DECISIONES §17), también en Windows y Mac (§19).
+- [ ] Probar las demos y los datos propios en un Windows y un Mac de verdad.
