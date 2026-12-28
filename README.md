@@ -36,21 +36,10 @@ $1 millón (CLP).
 
 ## Cómo funciona
 
-```
-                    Open WebUI (chat, usuarios y grupos)
-                                  │  identidad del usuario en un JWT firmado
-                                  ▼
-                       asistente (FastAPI, red interna)
-                     ┌────────────┴────────────┐
-           pregunta sobre cifras        pregunta sobre documentos
-                     │                           │
-   capa semántica + el LLM escribe SQL    búsqueda híbrida + reranker
-                     │                           │
-   PostgreSQL: rol de solo lectura y     pgvector: solo los fragmentos que
-   seguridad por fila según el área      el grupo del usuario puede ver
-                     │                           │
-        cifra + SQL + tabla              respuesta + cita del documento
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/como-funciona-oscuro.svg">
+  <img src="docs/img/como-funciona-claro.svg" alt="Diagrama: una persona pregunta en Open WebUI y el asistente decide si es una pregunta de cifras o de documentos. Cifras: el modelo escribe el SQL guiado por la capa semántica, PostgreSQL lo ejecuta en solo lectura con los permisos del área, y la respuesta trae la cifra, el SQL y la tabla. Documentos: una búsqueda híbrida en pgvector, solo en lo que el grupo puede ver, y la respuesta cita el documento. Las planillas se revisan y los datos personales de los documentos se tapan antes de cargarlos. Todo ocurre en el equipo de la oficina.">
+</picture>
 
 - **Cifras → text-to-SQL sobre una capa semántica.** Un archivo YAML por empresa define las métricas aprobadas, las
   convenciones (temporada de julio a junio, monedas, cajas por especie) y los conceptos del negocio. El modelo escribe
@@ -309,7 +298,7 @@ semantica/      capa semántica del censo y armado del contexto del prompt
 ingest/         carga del Censo 2024 y cargador genérico de planillas Excel/CSV de un ERP
 eval/           evaluaciones de text-to-SQL, RAG, datos personales, chat y concurrencia
 services/       Postgres (roles y seguridad), Open WebUI, mantención y respaldos
-scripts/        prueba rápida, mediciones y prueba del instalador en una VM
+scripts/        prueba rápida, mediciones, prueba del instalador en una VM y diagrama del README
 docs/           plan, decisiones, bitácora, evaluaciones, hardware, operación y Ley 21.719
 ```
 
