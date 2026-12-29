@@ -97,7 +97,7 @@ docker compose start open-webui
 ### Tailscale (recomendado para el piloto)
 
 - **Ventajas:** no hay que abrir puertos ni tocar el router, y funciona detrás de CGNAT.
-- **Precio:** el plan gratuito alcanza para 3 usuarios.
+- **Precio:** el plan gratuito alcanza para 6 usuarios, pero es [solo para uso no comercial](https://tailscale.com/pricing?plan=personal) (revisado el 28-dic-2026): una empresa necesita uno pagado.
 - **Privacidad:** el tráfico va cifrado de punta a punta (WireGuard). El servidor de coordinación de Tailscale conoce los equipos conectados y sus direcciones, pero no ve los datos.
 
 1. Instalarlo desde el repositorio oficial (Debian 13: `pkgs.tailscale.com/stable/debian trixie`).

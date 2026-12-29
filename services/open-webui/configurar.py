@@ -5,7 +5,8 @@ Para cada dominio de DOMINIOS (en .env; por defecto «censo») lee dominios/<d>/
      de todos los dominios.
   2. Crea los grupos del dominio.
   3. Crea los usuarios de prueba, con correo y clave de .env (<clave>_EMAIL y <clave>_PASSWORD), en sus grupos.
-  4. Registra el modelo del dominio y se lo da solo a sus grupos (sin registro, solo lo ve el admin).
+  4. Quita a los usuarios los botones de voz: la imagen slim no trae Whisper y el dictado responde con un error.
+  5. Registra el modelo del dominio y se lo da solo a sus grupos (sin registro, solo lo ve el admin).
 
 Uso:  uv run python services/open-webui/configurar.py
 """
@@ -45,6 +46,13 @@ def configure_connection(c: httpx.Client, domains: list[Domain]) -> None:
                                           "OPENAI_API_KEYS": cfg["OPENAI_API_KEYS"],
                                           "OPENAI_API_CONFIGS": configs}).raise_for_status()
     print("conexión al asistente: encabezado de grupos activo; modelos:", ", ".join(d.model_id for d in domains))
+
+
+def disable_voice(c: httpx.Client) -> None:
+    perms = c.get("/api/v1/users/default/permissions").raise_for_status().json()
+    perms["chat"] |= {"stt": False, "tts": False, "call": False}
+    c.post("/api/v1/users/default/permissions", json=perms).raise_for_status()
+    print("botones de voz: ocultos para los usuarios")
 
 
 def configure_domain(c: httpx.Client, d: Domain, existing: dict, users: dict) -> None:
@@ -92,6 +100,7 @@ def main() -> int:
     c.headers["Authorization"] = f"Bearer {r.json()['token']}"
 
     configure_connection(c, domains)
+    disable_voice(c)
     existing = {g["name"]: g for g in c.get("/api/v1/groups/").raise_for_status().json()}
     users = {u["email"]: u for u in c.get("/api/v1/users/all").raise_for_status().json().get("users", [])}
     for d in domains:
